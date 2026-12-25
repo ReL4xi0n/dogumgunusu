@@ -35,10 +35,10 @@ test('isit, ses açılmadan her kaydı bir kez üretir ve arada sayfaya nefes al
   };
   let arada = 0;
   setTimeout(() => arada = uretilen.length);
-  await isit([53, 84, 'kivilcim', 'kat', 'uf']);
+  await isit([53, 84, 'kivilcim', 'kat', 'uf', 'sarmal']);
   await isit(['kat', 53]);
   delete globalThis.AudioBuffer;
-  assert.equal(uretilen.length, 5, 'hazır kayıt yeniden üretilmemeli');
+  assert.equal(uretilen.length, 6, 'hazır kayıt yeniden üretilmemeli');
   assert.equal(arada, 1, 'ilk kayıttan sonra sıra sayfaya geçmeli');
   for (const { veri: [y] } of uretilen) {
     const tepe = y.reduce((t, v) => Math.max(t, Math.abs(v)), 0);

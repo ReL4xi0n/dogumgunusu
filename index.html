@@ -16,7 +16,7 @@
 <meta name="theme-color" content="#050d18">
 <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><g fill='none' stroke='%23efe08a' stroke-width='2'><circle cx='16' cy='16' r='14'/><circle cx='17' cy='15' r='9'/><circle cx='18' cy='14' r='4'/></g></svg>">
 <link rel="preload" href="veri/plex.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="veri/garamond.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="preload" href="veri/plex-italik.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="modulepreload" href="js/cizim.js">
 <link rel="modulepreload" href="js/kasa.js">
 <link rel="modulepreload" href="js/ses.js">
@@ -24,8 +24,8 @@
 <link rel="preload" href="veri/dunya.webp" as="image">
 <link rel="preload" href="veri/rakam.webp" as="image">
 <style>
-@font-face{font-family:Garamond;font-style:italic;font-weight:500;src:url(veri/garamond-ext.woff2) format("woff2");unicode-range:U+0100-0130,U+0132-02BA}
-@font-face{font-family:Garamond;font-style:italic;font-weight:500;src:url(veri/garamond.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+2000-206F}
+@font-face{font-family:Plex;font-style:italic;font-weight:500;src:url(veri/plex-italik-ext.woff2) format("woff2");unicode-range:U+0100-0130,U+0132-02BA}
+@font-face{font-family:Plex;font-style:italic;font-weight:500;src:url(veri/plex-italik.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+2000-206F,U+2191}
 @font-face{font-family:Plex;font-weight:500;src:url(veri/plex-ext.woff2) format("woff2");unicode-range:U+0100-0130,U+0132-02BA}
 @font-face{font-family:Plex;font-weight:500;src:url(veri/plex.woff2) format("woff2");unicode-range:U+0000-00FF,U+0131,U+2000-206F}
 :root{color-scheme:dark;--krem:#f8efdc;--gece:#050d18}
@@ -38,44 +38,46 @@ html,body{height:100%;margin:0;-webkit-text-size-adjust:100%;text-size-adjust:10
 /* --u: çizimdeki ekran birimi (cizim.js'teki U) */
 #sahne>*{--u:min(62cqw,100cqh);position:absolute;margin:0}
 canvas{inset:0;width:100%;height:100%}
-.serif{font:italic 500 calc(var(--u)*.076)/1.2 Garamond,"Hoefler Text",Baskerville,Georgia,serif;text-shadow:0 0 24px var(--gece),0 0 12px var(--gece),0 0 5px var(--gece),0 1px 2px #000}
-.dipnot{font:italic 500 max(15px,calc(var(--u)*.054))/1.4 Garamond,"Hoefler Text",Baskerville,Georgia,serif;color:#e9dcc0;text-shadow:0 0 6px var(--gece),0 0 2px var(--gece)}
+#sahne{--yazi:Plex,Menlo,Consolas,monospace} /* yazılar da sahnelerin çizildiği harflerle */
+.soz{font:italic 500 calc(var(--u)*.060)/1.3 var(--yazi);text-shadow:0 0 24px var(--gece),0 0 12px var(--gece),0 0 5px var(--gece),0 1px 2px #000}
+.dipnot{font:italic 500 max(14px,calc(var(--u)*.046))/1.4 var(--yazi);color:#e9dcc0;text-shadow:0 0 6px var(--gece),0 0 2px var(--gece)}
 /* yolun kenarındaki yazılar: hepsi tek kutuda, kutu kamerayla kayar */
 #yol{left:0;top:50cqh;width:0;height:0;will-change:transform}
-#yol span{position:absolute;white-space:pre;text-align:center;translate:-50% -50%;transition:opacity .7s,visibility .7s}
-#yol .sol{text-align:left;translate:0 -50%}
-#metin{inset:0 0 var(--dip);padding-left:max(6cqw,var(--sol) + 14px);display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:calc(var(--u)*.05);pointer-events:none}
-#metin>*{margin:0}
-#anlat{max-width:37cqw;text-wrap:balance;min-height:1.2em;transition:opacity .35s}
-#anlat.git{opacity:0}
-#anlat span{display:inline-block;animation:gel .9s cubic-bezier(.2,.7,.2,1) both;animation-delay:calc(var(--i)*70ms)}
+#yol>span{position:absolute;white-space:nowrap;text-align:center;translate:-50% -50%;transition:opacity .7s,visibility .7s}
+#yol>.sol{text-align:left;translate:0 -50%}
+/* yazı harf harf, sahnelerin çizildiği işaretlerden çözülür (film.js'teki coz) */
+b{display:inline-block;font-weight:inherit}
+i{opacity:0;color:#6fb4d6;transition:opacity .3s,color .6s}
+i.var{opacity:1}
+i.oldu{color:inherit}
+.okunan{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
+#metin{inset:0 0 var(--dip);padding-left:max(6cqw,var(--sol) + 14px);display:grid;grid-template-rows:1fr auto 1fr;justify-items:start;row-gap:calc(var(--u)*.05);pointer-events:none}
+#metin>*{margin:0;transition:opacity .4s,visibility .4s,scale .8s,color .8s}
+#anlat{grid-row:2;max-width:38cqw;text-wrap:balance;min-height:1.3em}
 #anlat.buyuk{opacity:0} /* tuvale çizilir, burada ekran okuyucu için durur */
-@keyframes gel{from{opacity:0;transform:translateY(.35em)}}
-#kenar{left:max(6cqw,var(--sol) + 14px);bottom:calc(var(--dip) + var(--u)*.07)}
+#ipucu,#dugme{grid-area:3/1;align-self:start} /* anlatının altında: gelip giderken onu oynatmazlar */
 .etiket{position:absolute;transform:translate(-50%,-50%);padding:1px 6px;border-radius:9px;background:#050d18e0;white-space:nowrap}
-#kenar,#etiketler,#tuval,#kapak{transition:opacity .8s,visibility .8s}
+#etiketler,#tuval,#kapak,#yol{transition:opacity .8s,visibility .8s}
 .yok{opacity:0;visibility:hidden}
-button{font:italic 500 calc(var(--u)*.066)/1 Garamond,Georgia,serif;color:var(--krem);cursor:pointer;touch-action:manipulation;pointer-events:auto}
+button{font:italic 500 calc(var(--u)*.066)/1 var(--yazi);color:var(--krem);cursor:pointer;touch-action:manipulation;pointer-events:auto}
 button:focus-visible{outline:2px solid #efe08a;outline-offset:3px}
-#dugme{background:none;border:0;min-height:max(50px,1.9em);padding:0 1.2em 0 0;white-space:nowrap;font-size:calc(var(--u)*.085);text-decoration:underline 1px #f8efdc80;text-underline-offset:.28em;text-shadow:0 0 14px var(--gece),0 0 4px var(--gece);animation:belir .8s}
+#dugme{background:none;border:0;min-height:max(50px,1.9em);padding:0 1.2em 0 0;white-space:nowrap;text-shadow:0 0 14px var(--gece),0 0 4px var(--gece)}
+#dugme>[aria-hidden]{border-bottom:1px solid #f8efdc80;padding-bottom:.18em}
 #dugme:active{color:#efe08a}
-#dugme.yok{display:none}
-#dugme.sonda{position:absolute;bottom:calc(var(--u)*.06)} /* #metin alt payı zaten bırakıyor */
-@keyframes belir{from{opacity:0}}
-#ipucu:empty{display:none}
-#ipucu{max-width:37cqw;text-wrap:balance}
+#dugme.sonda{grid-area:auto;position:absolute;bottom:calc(var(--u)*.06)} /* #metin alt payı zaten bırakıyor */
+#ipucu{max-width:38cqw;text-wrap:balance;transform-origin:0 50%}
 #ipucu.yukari{display:flex;align-items:center;gap:.7em}
 #ipucu.yukari::before{content:"↑";font-size:1.9em;line-height:1;animation:yukari 1.5s ease-in-out infinite}
-#ipucu.belirgin{color:var(--krem);font-size:max(17px,calc(var(--u)*.062))}
+#ipucu.belirgin{color:var(--krem);scale:1.12}
 @keyframes yukari{50%{transform:translateY(-9px)}}
 /* kapak: ekranın tamamı düğmedir, "Başla" denizdeki bir harita yazısı gibi durur */
 #kapak{inset:0}
 #kapak h1{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden;margin:0}
-#kapak.cizimsiz h1{clip-path:none;width:auto;height:auto;inset:28cqh 0 auto;text-align:center;font:italic 500 calc(var(--u)*.3)/1 Garamond,Georgia,serif}
+#kapak.cizimsiz h1{clip-path:none;width:auto;height:auto;inset:28cqh 0 auto;text-align:center;font:italic 500 calc(var(--u)*.22)/1 var(--yazi)}
 #basla{position:absolute;inset:0;width:100%;height:100%;background:none;border:0;padding:0}
 #basla:focus-visible{outline-offset:-6px}
 #kapak{--yari:min(37cqw,calc(var(--u)*.89))} /* başlığın yarı eni, film.js'teki kapakBoyu() */
-#basla span{position:absolute;left:calc(50cqw + var(--yari)*.735);top:calc(50cqh + var(--yari)*.155);margin:.62em 0 0 1.3em;font-size:calc(var(--u)*.085);text-shadow:0 0 14px #06131f,0 0 4px #06131f}
+#basla span{position:absolute;left:calc(50cqw + var(--yari)*.735);top:calc(50cqh + var(--yari)*.155);margin:.62em 0 0 1.3em;text-shadow:0 0 14px #06131f,0 0 4px #06131f}
 #basla span::before{content:"";position:absolute;left:-1.24em;top:-.55em;width:1.42em;border-top:1px solid #f8efdcc0;transform-origin:0 0;transform:rotate(48deg)}
 #basla span::after{content:"";position:absolute;left:-1.3em;top:-.62em;width:.15em;height:.15em;border:1.5px solid;border-radius:50%;background:#12405c;translate:-50% -50%}
 #basla:active span{color:#efe08a}
@@ -89,7 +91,7 @@ button:focus-visible{outline:2px solid #efe08a;outline-offset:3px}
 #cevir::before{content:"";width:17px;height:30px;border:1.5px solid;border-radius:4px;animation:cevir 2.8s cubic-bezier(.4,0,.2,1) infinite}
 }
 @keyframes cevir{0%,20%{transform:none}55%,85%{transform:rotate(-90deg)}100%{transform:rotate(-90deg);opacity:0}}
-@media (prefers-reduced-motion:reduce){#anlat span{animation-name:belir}#ipucu.yukari::before,#cevir::before{animation:none}}
+@media (prefers-reduced-motion:reduce){i{opacity:1;color:inherit}#ipucu.yukari::before,#cevir::before{animation:none}}
 .sar *,.sar *::before{animation:none!important;transition:none!important}
 </style>
 </head>
@@ -98,16 +100,15 @@ button:focus-visible{outline:2px solid #efe08a;outline-offset:3px}
   <canvas id="tuval" aria-hidden="true"></canvas>
   <div id="yol"></div>
   <div id="etiketler" class="yok" aria-hidden="true" style="inset:0;pointer-events:none"></div>
-  <p id="kenar" class="dipnot yok"></p>
   <div id="metin">
-    <p id="anlat" class="serif" aria-live="polite"></p>
+    <p id="anlat" class="soz yok" aria-live="polite"></p>
     <p id="ipucu" class="dipnot yok"></p>
     <button id="dugme" class="yok" type="button"></button>
   </div>
   <section id="kapak">
     <h1>20. tur</h1>
     <button id="basla" type="button"><span>Başla</span></button>
-    <p id="kime" class="serif"></p>
+    <p id="kime" class="soz"></p>
     <p id="ses" class="dipnot">Sesi aç.</p>
     <p id="cevir" class="dipnot">Telefonu yan çevir</p>
   </section>

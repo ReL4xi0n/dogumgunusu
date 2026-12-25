@@ -1,4 +1,4 @@
-// Filmin bütün sesi: kodda üretilen keçeli piyano, altlık akorlar, üç efekt ve üfleme ölçümü.
+// Filmin bütün sesi: kodda üretilen keçeli piyano, altlık akorlar, dört efekt ve üfleme ölçümü.
 
 // [midi, vuruş]: ilk 19 nota (6 + 6 + 7) mumları yakar, son 6'sı mumlar sönünce ezgiyi tamamlar
 export const EZGI = [
@@ -103,7 +103,7 @@ export function nota(midi, { an = 0, siddet = .6, sure = 2.5 } = {}) {
 }
 
 export function efekt(ad, { an = 0, siddet = .5 } = {}) {
-  if (ac) cal(ad, an, .14 * siddet, 2, 9000, ad === 'kivilcim' ? 0 : .12); // kıvılcımın perdesi fa majörde kalmalı
+  if (ac) cal(ad, an, .14 * siddet, Math.max(2, EFEKT[ad][0]), 9000, ad === 'kat' || ad === 'uf' ? .12 : 0); // öbürlerinin perdesi fa majörde kalmalı
 }
 
 export function ped(midiler, sure, siddet = .3) {
@@ -182,7 +182,7 @@ function piyano(midi) {
   return ses;
 }
 
-const EFEKT = { // [saniye, (t, gürültü) => örnek]
+const EFEKT = { // [saniye, (t, gürültü, kanal) => örnek, kanal sayısı]
   kat: [.4, (t, g) => [[150, .06, .8], [310, .045, .7], [560, .03, .45], [930, .018, .25]]
     .reduce((s, [f, omur, a]) => s + a * Math.sin(TAU * f * t) * Math.exp(-t / omur), 2 * g(100, 900) * Math.exp(-t / .012)) * Math.min(1, t / .002)],
   uf: [1.1, (t, g) => g(250, 500 + 2200 * Math.exp(-t / .18)) * (1 - Math.exp(-t / .03)) * Math.exp(-t / .22) * 2.4],
@@ -191,11 +191,21 @@ const EFEKT = { // [saniye, (t, gürültü) => örnek]
     const u = t - .4 * (i / 7) ** .8;
     return u < 0 ? s : s + .3 * Math.sin(TAU * hz(m) * u) * Math.min(1, u / .002) * Math.exp(-u / .03);
   }, t < .4 ? 0 : (g(80, 500) * 2 + .5 * Math.sin(TAU * 349 * (t - .4))) * Math.min(1, (t - .4) / .004) * Math.exp(-(t - .4) / .035))],
+  // Ay Dünya'nın yoluna dolanırken: "vuuu" diye üç buçuk tur döner, bir kulakta kısılırken öbüründe açılır; do'dan fa'ya yükselir, 3,8. saniyede yollar birleşince söner
+  sarmal: [4.8, (t, g, kanal) => {
+    const donus = TAU * 3.5 * t / 3.8 + kanal * Math.PI, on = (.5 + .5 * Math.sin(donus)) ** 1.5;
+    const faz = TAU * hz(48) * (2 ** (.11 * t) - 1) / (.11 * Math.LN2) + .6 * Math.cos(donus);
+    const u = [.5, 1, .7, .35, .3, .12].reduce((s, a, k) => s + a * (Math.sin((k + 1) * faz) + Math.sin((k + 1) * faz * 1.003)), 0);
+    return Math.min(1, t / 1.1) ** 2 * Math.min(1, (4.8 - t) / 1.2) ** 2 * (.25 + .75 * on) * (.16 * u + 3 * g(240, 380 + 1100 * on));
+  }, 2],
 };
 
-function efektKaydi(sn, f) {
-  const ses = bosKayit(1, SR * sn), g = gurultu();
-  ses.getChannelData(0).forEach((_, i, y) => { y[i] = f(i / SR, g); });
+function efektKaydi(sn, f, kanal = 1) {
+  const ses = bosKayit(kanal, SR * sn);
+  for (let k = 0; k < kanal; k++) {
+    const g = gurultu();
+    ses.getChannelData(k).forEach((_, i, y) => { y[i] = f(i / SR, g, k); });
+  }
   return ses;
 }
 
