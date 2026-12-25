@@ -18,11 +18,11 @@ const BAS = {
 }
 // Yol: tam sayılar halkaların tepesi, buçuklar aradaki çukur. foto: [ad, yolun neresinde, yüksekliği, boyu, ne kadar erken toparlanır], rakam: [halkası, rakam]
 // durak: [yer, ek genişlik, taban, genlik]; kol: Ay'ın yolu [Dünya'nın yoluna dolanmaya başladığı yer, birleştiği yer, geldiği uzaklık ve derinlik]; sarmal: [açıklığı, kaç tur]
-const F1 = [['f1', .60, .06, .56], ['f2', 6, -.17, .50], ['f3', 9.5, .12, .56], ['f4', 12.5, .12, .56], ['f5', 16.5, .12, .56], ['f6', 20.7, .06, .54, .36]]
+const F1 = [['f1', .60, .06, .56], ['f2', 6.5, .12, .56], ['f3', 9.5, .12, .56], ['f4', 12.5, .12, .56], ['f5', 16.5, .12, .56], ['f6', 20.7, .06, .54, .36]]
 const F2 = [['f7', 20, -.12, .54], ['f12', 21.5, .12, .42], ['f9', 23, -.12, .56], ['f11', 24.5, .12, .42], ['f8', 26, -.12, .60]]
 const YOL = {
-  taban: [.36, .135, .145], yarim: .5, foto: F1, rakam: [[9, '9'], [12, '12'], [16, '16'], [19, '19']], kol: [18.35, 18.82, .55, .40], sarmal: [.105, 5.5],
-  durak: [[.5, 1.5, -.02, .10], [5.5, .75, .05, .05], [6, 0, .13, .07], [6.5, .75, .05, .05], ...[9, 12, 16].flatMap(n => [[n - .5, .3, -.03, 0], [n, 0, .035, .15], [n + .5, 1.5, -.02, .13]]), [18.5, 2.6, .05, .24], [19, 0, .035, .15]],
+  taban: [.36, .135, .145], yarim: .5, foto: F1, rakam: [[6, '6'], [9, '9'], [12, '12'], [16, '16'], [19, '19']], kol: [18.35, 18.82, .55, .40], sarmal: [.105, 5.5],
+  durak: [[.5, 1.5, -.02, .10], ...[6, 9, 12, 16].flatMap(n => [[n - .5, .3, -.03, 0], [n, 0, .035, .15], [n + .5, 1.5, -.02, .13]]), [18.5, 2.6, .05, .24], [19, 0, .035, .15]],
 }
 const YENI = { taban: [.40, .12, 0], yarim: .95, foto: F2, rakam: [], kol: [0, 1, 0, 0], sarmal: [0, 0], durak: F2.map(([, t, y]) => [t, 1.05, -.75 * y, .12]) } // 20. tur
 
@@ -106,25 +106,29 @@ async function geriSarilsin(dugme) { // düğmeye basılana dek parmak filmi sü
 }
 
 // ---- yazılar ----
-const ISARET = '.:;=+/*%$#'
+const ISARET = '.:;=+/*%$#', MAVI = [111, 180, 214]
 const kutu = (ad, sinif, ...ic) => { const e = document.createElement(ad); e.className = sinif; e.append(...ic); return e }
 function harfle(p, metin) { // göze harf harf, ekran okuyucuya düz yazı
   const goz = kutu('span', '', ...metin.split(/( |\n)/).filter(Boolean).map(k => k === '\n' ? kutu('br', '') : k === ' ' ? k : kutu('b', '', ...[...k].map(h => kutu('i', '', h)))))
   goz.setAttribute('aria-hidden', true); p.replaceChildren(kutu('span', 'okunan', metin), goz)
 }
 function coz(p) { // harfler, sahnelerin çizildiği işaretlerden soldan sağa çözülür
-  const t0 = saat, harfler = [...p.querySelectorAll('i')].map(h => [h, h.textContent])
+  const t0 = saat, renk = getComputedStyle(p).color.match(/[\d.]+/g)
+  let harfler = [...p.querySelectorAll('i')].map((h, i) => [h, h.textContent, i]), once = -1
   p.classList.remove('yok')
   if (sakin) return
-  const dur = surekli(() => {
-    const n = (saat - t0) / .028
-    harfler.forEach(([h, harf], i) => {
+  const dur = surekli(() => { // renk ve saydamlık burada verilir: harf başına CSS geçişi her harfe ayrı katman açıp filmi yarı yarıya yavaşlatıyordu
+    const n = Math.floor((saat - t0) / .028)
+    if (n === once) return
+    once = n
+    harfler = harfler.filter(([h, harf, i]) => {
       const u = n - i, yeni = u < 15 ? ISARET[(i * 7 + (u >> 1) * 3) % 10] : harf
-      if (u < 0 || h.className === 'var oldu') return
+      if (u < 0) return true
       if (h.textContent !== yeni) h.textContent = yeni
-      h.className = u < 15 ? 'var' : 'var oldu'
+      h.className = 'var'; h.style.color = u < 36 ? `rgba(${MAVI.map((m, k) => m + (renk[k] - m) * gecis(15, 36, u))},${(u + 1) / 10})` : ''
+      return u < 36
     })
-    if (n > harfler.length + 15) dur()
+    if (!harfler.length) dur()
   })
 }
 async function degis(s, metin, sinif) { // eski yazı söner, yenisi çözülür; üst üste gelirse sonuncusu kalır
