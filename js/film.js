@@ -9,7 +9,7 @@ const BAS = {
   egim: 90, uzak: 4.76, hedef: 0, don: 0, mx: .5, my: .5, // harita kamerası: 90° tepeden, 0° yandan; haritanın ortası sahnenin neresinde
   yuk: 0, dolgu: 0, pasta: 0, plak: 0, karart: 0, // kat kalınlığı, dolu tepe, tepeden pastaya, tabak, karanlık
   egri: 0, egriGor: 0, say: -9, ag: 0, gok: 1, // çizilen yıl sayısı ve parlaklığı, çizgileri sayan ışık, enlem-boylam ağı, yıldızlar
-  acik: 1, serit: 1.3, ilk: ILK, ileri: 0, kolBas: 0, kolUc: 0, // yol: 1 düz, 0 sarılıp halka olmuş; eni; nereden başladığı; önündeki kesik kısım; katılan ikinci yol
+  acik: 1, serit: 1.3, ilk: ILK, ileri: 0, kolBas: 0, kolUc: 0, patla: 0, // yol: 1 düz, 0 sarılıp halka olmuş; eni; nereden başladığı; önündeki kesik kısım; katılan ikinci yol; birleşince yayılan dalga
   gez: 0, on: 0, sil: 0, sis: 1, acilan: 0, // kameranın yoldaki yeri, Dünya ortanın ne kadar sağında, fotoğrafların dağılması, son fotoğrafı örten harfler ve silinen payı
   kx: 0, ky: .05, kr: 4.4, kgor: 1, boylam: -120, enlem: -25, anadolu: 0, dalga: 0, kivilcim: 0, // büyük Dünya, inen yolcu
   adaIn: 0, adaBoylam: -120, adaEnlem: -25, // kapaktaki takımada: ne kadarı su altında, nerede
@@ -21,7 +21,7 @@ const BAS = {
 const F1 = [['f1', .60, .06, .56], ['f2', 6, -.17, .50], ['f3', 9.5, .12, .56], ['f4', 12.5, .12, .56], ['f5', 16.5, .12, .56], ['f6', 20.7, .06, .54, .36]]
 const F2 = [['f7', 20, -.12, .54], ['f12', 21.5, .12, .42], ['f9', 23, -.12, .56], ['f11', 24.5, .12, .42], ['f8', 26, -.12, .60]]
 const YOL = {
-  taban: [.36, .135, .145], yarim: .5, foto: F1, rakam: [[9, '9'], [12, '12'], [16, '16'], [19, '19']], kol: [18.35, 18.82, .55, .40], sarmal: [.115, 3.5],
+  taban: [.36, .135, .145], yarim: .5, foto: F1, rakam: [[9, '9'], [12, '12'], [16, '16'], [19, '19']], kol: [18.35, 18.82, .55, .40], sarmal: [.105, 5.5],
   durak: [[.5, 1.5, -.02, .10], [5.5, .75, .05, .05], [6, 0, .13, .07], [6.5, .75, .05, .05], ...[9, 12, 16].flatMap(n => [[n - .5, .3, -.03, 0], [n, 0, .035, .15], [n + .5, 1.5, -.02, .13]]), [18.5, 2.6, .05, .24], [19, 0, .035, .15]],
 }
 const YENI = { taban: [.40, .12, 0], yarim: .95, foto: F2, rakam: [], kol: [0, 1, 0, 0], sarmal: [0, 0], durak: F2.map(([, t, y]) => [t, 1.05, -.75 * y, .12]) } // 20. tur
@@ -29,14 +29,14 @@ const YENI = { taban: [.40, .12, 0], yarim: .95, foto: F2, rakam: [], kol: [0, 1
 const D = {}, $ = s => document.querySelector(s)
 const link = new URLSearchParams('k=' + location.hash.slice(1)) // #anahtar  (kontrol için: #anahtar&t=12)
 const sar = link.has('t'), sakin = matchMedia('(prefers-reduced-motion: reduce)').matches
-let cizer, yazi, kisi, saat = 0, durdu = true, onceki = 0, kayip = 0
+let cizer, yazi, kisi, izin, saat = 0, durdu = true, onceki = 0, kayip = 0
 const isler = new Set(), isinma = []
 
 // ---- saat ----
 const yumusak = x => x * x * (3 - 2 * x), dogru = x => x, hizlan = x => x * x, yavasla = x => 1 - (1 - x) ** 2.4
 const oranli = (a, b) => x => { const r = b / a; return (r ** yumusak(x) - 1) / (r - 1) } // büyüklük her an aynı oranda değişir
 const kisitla = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), gecis = (a, b, x) => yumusak(kisitla((x - a) / (b - a)))
-function adim(dt) { saat += dt; for (const is of [...isler]) is(dt) }
+function adim(dt) { saat += dt; for (const is of [...isler]) is(dt); if (saat - (kayit.at(-1)?.saat ?? 0) > .049) notAl() }
 function surekli(is) { isler.add(is); return () => isler.delete(is) }
 function git(hedef, sn, egri = yumusak) {
   const t0 = saat, ilk = {}
@@ -57,8 +57,52 @@ const yeri = e => { if (dik.matches) return [e.clientY, innerWidth - e.clientX];
 const yari = () => $('#sahne').clientWidth / 2 / cizer.birim() // sahnenin yarı eni, ekran birimiyle
 const goster = (s, v = true) => $(s).classList.toggle('yok', !v)
 function goruntule() {
-  cizer.ciz(D, saat)
-  $('#yol').style.transform = `translateX(${$('#sahne').clientWidth * D.mx - cizer.kayma()}px)`
+  const K = sarilan === null ? D : kare(sarilan)
+  cizer.ciz(K, K.saat ?? saat)
+  $('#yol').style.transform = `translateX(${$('#sahne').clientWidth * K.mx - cizer.kayma()}px)`
+}
+
+// ---- geri sarma ----
+// Film oynarken saniyede yirmi kare not edilir, duran sahnenin yalnız ilk saniyesi. Film bitince o kareler parmakla geri ve ileri sarılır
+const kayit = []
+let sarilan = null, iz = 0, degisti = 0 // bakılan eski kare; duran sahneyi tanımak için
+function notAl() {
+  const yeni = [...Object.values(D), ...D.alev, ...D.duman].reduce((a, v, i) => typeof v === 'number' ? a + v * (i + 1) : a, 0)
+  if (yeni !== iz) { iz = yeni; degisti = saat }
+  if (saat - degisti < 1.2) kayit.push({ ...D, alev: D.alev.slice(), duman: D.duman.slice(), saat, yazilar: ['#yol', '#etiketler', '#anlat'].map(s => [$(s), $(s).className, [...$(s).children].map(c => [c, c.className])]) })
+}
+const ara = (a, b, u) => a === b || typeof a === 'string' ? a : typeof a === 'number' ? a + (b - a) * u : a.length === b.length ? a.map((v, i) => ara(v, b[i], u)) : a
+function kare(k) { // iki notun arası; o arada sahne değişmişse yakın olanı
+  const a = kayit[Math.floor(k)], b = kayit[Math.ceil(k)], u = k % 1
+  return a.yol !== b.yol ? (u < .5 ? a : b) : Object.fromEntries(Object.keys(a).map(ad => [ad, ad === 'yazilar' ? 0 : ara(a[ad], b[ad], u)]))
+}
+async function geriSarilsin(dugme) { // düğmeye basılana dek parmak filmi sürükler, bırakınca film kayarak durur. Sondayken ilk kaydırılan yön geridir
+  const s = $('#sahne'), son = kayit.length - 1
+  let k = son, hedef = son, hiz = 0, tutan = null, yon = 0
+  const bas = e => { tutan = yeri(e)[0]; hedef = k; if (k === son) yon = 0 }
+  const sur = e => {
+    if (tutan === null) return
+    const x = yeri(e)[0], d = (x - tutan) / cizer.birim()
+    if (!yon && Math.abs(d) < .02) return
+    yon ||= Math.sign(d); tutan = x; hedef = kisitla(hedef - d * yon * 130, 0, son) // bir ekran boyu 6,5 saniye
+  }
+  const birak = () => { if (tutan !== null) hedef = kisitla(k + hiz / 2, 0, son); tutan = null }
+  const tus = e => { hedef = kisitla(hedef + ({ ArrowLeft: -40, ArrowRight: 40 }[e.key] ?? 0), 0, son) }
+  const olay = f => { for (const [ad, is] of [['pointerdown', bas], ['pointermove', sur], ['pointerup', birak], ['pointercancel', birak]]) s[f](ad, is); window[f]('keydown', tus) }
+  olay('addEventListener'); cizer.silinmesin()
+  const dur = surekli(dt => {
+    const once = k
+    k += (hedef - k) * (1 - Math.exp(-dt * (tutan === null ? 2 : 25))); if (Math.abs(hedef - k) < .3) k = hedef
+    if (dt) hiz += ((k - once) / dt - hiz) * .35
+    if (k === once) return
+    sarilan = k === son ? null : k; goster('#dugme', k === son)
+    for (const [kutu, sinif, ic] of kayit[Math.round(k)].yazilar) {
+      if (kutu.children.length !== ic.length || kutu.firstChild !== ic[0]?.[0]) kutu.replaceChildren(...ic.map(c => c[0]))
+      for (const [e, ad] of [[kutu, sinif], ...ic]) if (e.className !== ad) e.className = ad
+    }
+  })
+  await dugme
+  dur(); olay('removeEventListener'); sarilan = null
 }
 
 // ---- yazılar ----
@@ -172,7 +216,8 @@ async function yola() { // Dünya küçülür, yolun başına konar ve yürür: 
     ...TUR_NOTASI.map((_, i) => i + 1).filter(n => !YOL.rakam.some(r => r[0] === n)).map(n => { const [, b, g] = cizer.yolX(n, YOL); return [`${n}`, n, b + .2 * g, 'dipnot', 0, n - .3] }), // her sayı kendi halkasının içinde
   ], [
     kat(0, [41, 53, 57, 60], 9), kat(4.6, [38, 50, 57, 62], 9), kat(8.5, [46, 53, 58, 62], 8), kat(11.1, [43, 55, 58, 62], 8.5), kat(15.3, [45, 52, 57, 60], 9),
-    kat(17.1, [46, 53, 58, 65], 8), [18.35, () => { git({ on: -.46 }, 6.5); cal([[0, 60, 81], [.9, 62, 79], [1.8, 65, 77], [2.7, 67, 74], [3.6, 69, 72]], .36); ses.efekt('sarmal', { siddet: .75 }) }], kat(18.45, [48, 55, 60, 64], 6), // iki ses iki uçtan gelip buluşur
+    kat(17.1, [46, 53, 58, 65], 8), [18.35, () => { git({ on: -.46 }, 6.5); cal([[0, 60, 81], [1.25, 62, 79], [2.25, 65, 77], [3, 67, 74], [3.5, 69, 72]], .36); ses.efekt('sarmal', { siddet: .6 }) }], kat(18.45, [48, 55, 60, 64], 6), // iki ses iki uçtan gelip buluşur, her turda bir basamak
+    [YOL.kol[1], () => git({ patla: 1 }, 1.8, dogru)],
     [19, () => document.querySelectorAll('.ortak').forEach(o => o.classList.add('yok'))],
   ])
   const [t0, t1, en] = YOL.kol, X = t => cizer.yolX(t, YOL)[0], [bx, by] = cizer.yolda(ILK, YOL)
@@ -199,7 +244,7 @@ function silinsin() { // son fotoğrafı harfler örter; onda dokuzu parmakla ov
   const sil = e => {
     const [x, y] = yeri(e), U = cizer.birim(), [, fx, fy, b] = D.fotolar.find(f => f[0] === D.silinen)
     const u = ((x - s.clientWidth * D.mx) / U - fx) / b + .5, v = ((s.clientHeight * (1 - D.my) - y) / U - fy) / b + .5
-    if (e.type === 'pointermove' && !son) return
+    if (!e.buttons) return // parmak yazı çıkmadan ekrana değmişse de sayılsın
     for (let k = 0; k < 1; k += .2) ac(u + ((son?.[0] ?? u) - u) * k, v + ((son?.[1] ?? v) - v) * k)
     son = [u, v]; sonDokunus = saat
   }
@@ -207,12 +252,12 @@ function silinsin() { // son fotoğrafı harfler örter; onda dokuzu parmakla ov
   olay('addEventListener')
   return new Promise(tamam => {
     const dur = surekli(dt => {
-      if (sar || saat - sonDokunus > 9) { kendi = Math.min(1, kendi + dt / 5); ac(.5 + .42 * Math.sin(kendi * 50), .94 - kendi * .88) }
+      if (sar || saat - sonDokunus > 12) { kendi = Math.min(1, kendi + dt / 5); ac(.5 + .42 * Math.sin(kendi * 50), .94 - kendi * .88) }
       const oran = acik.size / hucre.length
       D.acilan += (oran - D.acilan) * (1 - Math.exp(-dt * 5))
       while (oran * 9 > basamak + 1) ses.nota([53, 57, 60, 62, 65, 69, 72, 74][basamak++], { siddet: .3 }) // açıldıkça yükselir
       if (oran < .9) return
-      dur(); olay('removeEventListener'); $('#yol .sil').classList.add('yok')
+      dur(); olay('removeEventListener'); const o = $('#yol .sil'); o.classList.add('yok'); bekle(1).then(() => o.replaceChildren()) // geri sarılırken bir daha istemesin
       cal([[0, 65, 69, 77], [.18, 72, 81]], .42, 4); git({ sis: 0, acilan: 1 }, 1.4).then(tamam)
     })
   })
@@ -300,8 +345,8 @@ async function ufle() {
   yaz(yazi.ufle)
   if (!sar) {
     let bekliyor = true
-    ses.kis(0, .3); ipucu('Mikrofon sorarsa izin ver.') // mikrofon açıkken film ses çalmaz: iPhone sesi bozuyor
-    ses.mikrofon().then(m => { if (!bekliyor) return m?.kapat(); if (!(mik = m)) return parmakla(); ipucu('') })
+    ses.kis(0, .3) // mikrofon açıkken film ses çalmaz: iPhone sesi bozuyor
+    izin.then(v => v ? ses.mikrofon() : null).then(m => { if (!bekliyor) return m?.kapat(); if (!(mik = m)) parmakla() })
     const t0 = saat, dur = surekli(() => { if (!canli.size) dur(); else if (saat - t0 > 10) { dur(); ipucu('Parmağınla da söndürebilirsin', 'belirgin') } })
     kapatilacak = () => { bekliyor = false; canli.size ? parmakla() : mik?.kapat() }
   }
@@ -325,7 +370,7 @@ async function kapanis() {
   const s = $('#sahne'), [x, y] = cizer.dunyaYeri(), my = .12, y0 = cizer.yolda(19, YENI)[1]
   Object.assign(D, { dolgu: 0, mum: 0, pasta: 0, karart: 0, sil: 1, yuk: 0, egim: 90, hedef: 0, don: 0, uzak: 4.76, ag: 0, serit: 1.3, acik: 1, egri: 19, ilk: 19, tur: 19, zirve: 0, on: 0, kolBas: 1, kolUc: 1, my, ex: x, ey: y + (.5 - my) * s.clientHeight / cizer.birim() - y0 })
   const [tur, gun] = bugun(yazi.yirmi, new Date()) // gerçek takvim: link hangi gün açılırsa o günü gösterir
-  yolKur(YENI, [[yazi.son.replace('20', tur), 19.5, .30, 'soz', 0, 19.01], [yazi.yol, 26.42, .33, 'soz sol', .10, 26.3], [kisi.imza ?? '', 26.42, .23, 'soz sol', .10, 26.35], [`${tur}. tur, ${gun}. gün`, 26.42, -.20, 'dipnot sol', .10, 26.4]], [])
+  yolKur(YENI, [[yazi.son.replace('20', tur), 19.5, .30, 'soz', 0, 19.01], [yazi.yol, 26.42, .33, 'soz sol', .10, 26.3], [kisi.imza ?? '', 26.42, .23, 'soz sol', .10, 26.35], [`${tur}. tur, ${gun}. gün`, 26.42, -.17, 'dipnot sol', .10, 26.4], ['<< kaydırıp geri sar', 26.42, -.245, 'dipnot sol', .10, 26.41]], [])
   git({ ex: 0, ey: 0, havada: 0, ileri: 2.4 }, 3); git({ egriGor: 1 }, 2)
   ses.kis(1, 0)
   let t = 0
@@ -344,7 +389,7 @@ async function kapanis() {
   await bekle(1.4); git({ sil: 0 }, 1.6); git({ on: Math.min(.1, yari() - .82) }, 9) // dar ekranda sondaki yazı taşmasın
   await yolAl(26.42, .56)
   $('#dugme').style.left = `calc(50cqw + var(--u)*${D.on + .104})` // yazılarla aynı hizada
-  await basilsin('Baştan izle', 'sonda')
+  await geriSarilsin(basilsin('Baştan izle', 'sonda'))
   goster('#tuval', false); goster('#yol', false); await bekle(.9)
 }
 
@@ -356,7 +401,7 @@ const kapakBoyu = () => { const s = $('#sahne'), en = s.clientWidth; return 4.4 
 
 async function film() {
   for (;;) {
-    for (const s of ['#yol', '#etiketler', '#dugme']) goster(s, false)
+    kayit.length = 0; for (const s of ['#yol', '#etiketler', '#dugme']) goster(s, false)
     ipucu(''); yaz(); goster('#tuval'); cizer.silinmesin()
     await dunyaya(); await profil(await yola()); await mumlar(); await ufle(); await kapanis()
     bastan()
@@ -377,7 +422,12 @@ const resim = kaynak => { const r = new Image(); r.src = kaynak; return r.decode
 async function basla() {
   bastan()
   const b = $('#basla'), tuval = $('#tuval')
-  const dokundu = new Promise(tamam => b.addEventListener('click', () => { ses.sesKur(); uyanik(); if (isinma.length || !yazi) b.firstChild.textContent = 'Yükleniyor'; tamam(Promise.race([tamEkran(), bekle(1.2)])) }, { once: true })) // tam ekran sözü bazı tarayıcıda hiç dönmez
+  const dokundu = new Promise(tamam => b.addEventListener('click', () => {
+    ses.sesKur(); uyanik(); if (isinma.length || !yazi) b.firstChild.textContent = 'Yükleniyor'
+    izin = ses.mikrofon().then(m => { m?.kapat(); return !!m }) // mumlar için; yalnız burada sorulur, verilmezse mumlar parmakla söner
+    izin.then(() => addEventListener('pointerup', () => document.fullscreenElement || tamEkran())) // geç cevapta tam ekran ilk dokunuşa kalır
+    tamam(Promise.race([izin.then(() => Promise.race([tamEkran(), bekle(1.2)])), bekle(20)])) // cevap gelmese de film başlar; tam ekran sözü bazı tarayıcıda hiç dönmez
+  }, { once: true }))
   const paket = inatla(() => fetch('paket.bin').then(r => { if (!r.ok) throw new Error('paket ' + r.status); return r.arrayBuffer() })).then(b => ac(b, link.get('k')).catch(() => { throw 'Bu film özel bir linkle açılır.' }))
   paket.catch(() => {}) // hatası aşağıda beklenirken yakalanır
   const icindekiler = async () => { // kapak görünürken: paket açılır, fotoğraflar kare kare ekran kartına taşınır
@@ -389,7 +439,7 @@ async function basla() {
     yukle = () => {
       cizer.icerik(harf, yazi.burc, kutlu)
       // her parçanın ve her fotoğrafın ilk çizimi takılır; o takılma filmde değil burada olsun
-      for (const [ad, foto, kal] of r) isinma.push(() => { cizer.foto(ad, foto, kal); cizer.ciz({ ...D, alev: new Float32Array(19).fill(1), duman: new Float32Array(19).fill(1), fotolar: [[ad, 0, 0, .66, .3]], rakamlar: [[0, 0, 1, 0, .4, .5]], yuk: .066, dolgu: 1, egri: 19, egriGor: 1, tur: 1, kolUc: 1, kucuk: 1, mum: 1, kutlu: 1, yildiz: 1, burc: 1 }, 0) })
+      for (const [ad, foto, kal] of r) isinma.push(() => { cizer.foto(ad, foto, kal); cizer.ciz({ ...D, alev: new Float32Array(19).fill(1), duman: new Float32Array(19).fill(1), fotolar: [[ad, 0, 0, .66, .3]], rakamlar: [[0, 0, 1, 0, .4, .5]], yuk: .066, dolgu: 1, egri: 19, egriGor: 1, tur: 1, kolUc: 1, patla: .5, kucuk: 1, mum: 1, kutlu: 1, yildiz: 1, burc: 1 }, 0) })
     }
     yukle()
     await Promise.all([new Promise(tamam => isinma.push(tamam)), sar || ses.isit([...TUR_NOTASI, 41, 43, 45, 46, 48, 'kivilcim', 'kat', 'uf', 'sarmal'])])

@@ -191,12 +191,14 @@ const EFEKT = { // [saniye, (t, gürültü, kanal) => örnek, kanal sayısı]
     const u = t - .4 * (i / 7) ** .8;
     return u < 0 ? s : s + .3 * Math.sin(TAU * hz(m) * u) * Math.min(1, u / .002) * Math.exp(-u / .03);
   }, t < .4 ? 0 : (g(80, 500) * 2 + .5 * Math.sin(TAU * 349 * (t - .4))) * Math.min(1, (t - .4) / .004) * Math.exp(-(t - .4) / .035))],
-  // Ay Dünya'nın yoluna dolanırken: "vuuu" diye üç buçuk tur döner, bir kulakta kısılırken öbüründe açılır; do'dan fa'ya yükselir, 3,8. saniyede yollar birleşince söner
-  sarmal: [4.8, (t, g, kanal) => {
-    const donus = TAU * 3.5 * t / 3.8 + kanal * Math.PI, on = (.5 + .5 * Math.sin(donus)) ** 1.5;
-    const faz = TAU * hz(48) * (2 ** (.11 * t) - 1) / (.11 * Math.LN2) + .6 * Math.cos(donus);
+  // İki yol birbirine dolanırken: "vuuu" diye beş buçuk tur, gittikçe hızlanır, bir kulakta kısılırken öbüründe açılır; do'dan sol'e yükselir. 3,78. saniyede yollar birleşir: do'da yumuşak bir patlama
+  sarmal: [6, (t, g, kanal) => {
+    const T = 3.78, x = Math.min(1, t / T), v = Math.max(0, t - T), donus = TAU * 5.5 * (1 - Math.sqrt(1 - x)) + kanal * Math.PI;
+    const on = (.5 + .5 * Math.sin(donus)) ** 1.5, pat = v ? Math.min(1, v / .006) * Math.exp(-v / .45) : 0;
+    const faz = TAU * hz(48) * (T * (x + x ** 3 / 6) + 1.5 * v) + .6 * Math.cos(donus);
     const u = [.5, 1, .7, .35, .3, .12].reduce((s, a, k) => s + a * (Math.sin((k + 1) * faz) + Math.sin((k + 1) * faz * 1.003)), 0);
-    return Math.min(1, t / 1.1) ** 2 * Math.min(1, (4.8 - t) / 1.2) ** 2 * (.25 + .75 * on) * (.16 * u + 3 * g(240, 380 + 1100 * on));
+    const kok = [.8, 1, .6, .4, .15].reduce((s, a, k) => s + a * Math.sin(TAU * hz(48) * (k + 1) * v) * Math.exp(-v * k), 0);
+    return (Math.min(1, t / 1.1) ** 2 * (.25 + .75 * on) * Math.exp(-v / .25) * (.16 * u) + g(240, 380 + 1100 * on + 3000 * pat) * (3 * Math.min(1, t / 1.1) ** 2 * (.25 + .75 * on) * Math.exp(-v / .25) + 1.3 * pat) + .36 * kok * pat) * Math.min(1, (6 - t) / .5);
   }, 2],
 };
 
