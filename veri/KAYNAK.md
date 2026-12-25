@@ -1,0 +1,5 @@
+- `garamond*.woff2`: EB Garamond Italic, SIL Open Font License 1.1, https://github.com/octaviopardo/EBGaramond12
+- `plex*.woff2`: IBM Plex Mono, SIL Open Font License 1.1, https://github.com/IBM/plex
+- `dunya.webp`: Terrain Tiles (Mapzen, AWS Open Data) verisinden küçültüldü. ETOPO1: NOAA. GMTED2010 ve SRTM: U.S. Geological Survey.
+- `ada.webp`, `rakam.webp`: EB Garamond Italic harflerinden üretilen kabartmalar.
+- Krema, duman ve harf basamakları için bakılan MIT lisanslı işler: blendi-remade/dioramas, lemo-opuscar, pixelcore, bas3line/ascii.
