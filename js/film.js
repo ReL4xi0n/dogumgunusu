@@ -17,14 +17,14 @@ const BAS = {
   mum: 0, kutlu: 0, yildiz: 0, burc: 0, gokY: .60, gokGor: 1, // mumlar, dumandan doğan yıldızlar, onları birleştiren çizgi, göğün yeri ve parlaklığı
 }
 // Yol: tam sayılar halkaların tepesi, buçuklar aradaki çukur. foto: [ad, yolun neresinde, yüksekliği, boyu, ne kadar erken toparlanır], rakam: [halkası, rakam, yana kayması]
-// durak: [yer, ek genişlik, taban, genlik]; kol: Ay'ın yolu [Dünya'ya kapıldığı yer, kalbin çentiği, ne kadar önceden göründüğü, geldiği derinlik]; sarmal: [bitip kalbin başladığı yer, kaç tur, tokuştukları yer]
+// durak: [yer, ek genişlik, taban, genlik]; duz: [iki halkanın arasında uzayan düz yolun yeri, ek genişliği]; kol: Ay'ın yolu [Dünya'ya kapıldığı yer, kalbin çentiği, Dünya'nın ne kadar gerisinden göründüğü, kendi yolunun boyu]; sarmal: [bitip kalbin başladığı yer, kaç tur, tokuştukları yer]
 const F1 = [['f1', .60, .06, .56], ['f2', 6.5, .12, .56], ['f3', 9.5, .12, .56], ['f4', 12.5, .12, .56], ['f5', 16.5, .12, .56], ['f6', 21.06, .06, .54, .50]]
 const F2 = [['f7', 20, -.12, .54], ['f12', 21.5, .12, .42], ['f9', 23, -.12, .56], ['f11', 24.5, .12, .42], ['f8', 26, -.12, .60]]
 const YOL = {
-  taban: [.36, .135, .145], yarim: .5, foto: F1, rakam: [[6, '6'], [9, '9'], [12, '12'], [16, '16'], [19, '19', -.03]], kol: [18.35, 18.79, 1.35, .50], sarmal: [18.70, 4.5, 18.777],
-  durak: [[.5, 1.5, -.02, .10], ...[6, 9, 12, 16].flatMap(n => [[n - .5, .3, -.03, 0], [n, 0, .035, .15], [n + .5, 1.5, -.02, .13]]), [18.5, 2.6, .05, .24], [19, 0, .035, .17]],
+  taban: [.36, .135, .145], yarim: .5, foto: F1, rakam: [[6, '6'], [9, '9'], [12, '12'], [16, '16'], [19, '19', -.03]], kol: [18.35, 18.79, 1.6, 3], sarmal: [18.70, 4.5, 18.777],
+  durak: [[.5, 1.5, -.02, .10], ...[6, 9, 12, 16].flatMap(n => [[n - .5, .3, -.03, 0], [n, 0, .035, .15], [n + .5, 1.5, -.02, .13]]), [18.5, 2.6, .05, .24], [19, 0, .035, .17]], duz: [17.5, 6],
 }
-const YENI = { taban: [.40, .12, 0], yarim: .95, foto: F2, rakam: [], kol: [0, 1, 0, 0], sarmal: [0, 0, 0], durak: F2.map(([, t, y]) => [t, 1.05, -.75 * y, .12]) } // 20. tur
+const YENI = { taban: [.40, .12, 0], yarim: .95, foto: F2, rakam: [], kol: [0, 1, 0, 0], sarmal: [0, 0, 0], duz: [0, 0], durak: F2.map(([, t, y]) => [t, 1.05, -.75 * y, .12]) } // 20. tur
 
 const D = {}, $ = s => document.querySelector(s)
 const link = new URLSearchParams('k=' + location.hash.slice(1)) // #anahtar  (kontrol için: #anahtar&t=12)
@@ -217,13 +217,14 @@ async function yola() { // Dünya küçülür, yolun başına konar ve yürür: 
   yaz(); git({ anadolu: 0 }, 1.4)
   const kat = (t, notalar, sure) => [t, () => ses.ped(notalar, sure, .25)]
   const dur = yolKur(YOL, [
-    ...F1.slice(0, 5).map(([ad, t]) => [yazi[ad], t, -.375, 'soz sol', ad === 'f5' ? -.34 : .34, t < 1 && .5]), // beşincinin sağından ikinci yol yükselir
+    ...F1.slice(0, 5).map(([ad, t]) => [yazi[ad], t, -.375, 'soz sol', ad === 'f5' ? -.34 : .34, t < 1 && .5]), // beşincinin yazısı solda durur, Ay gelmeden ekrandan çıkar
     ...yazi.ortak.map((metin, i) => [metin, 18, .30 - i * .10, 'soz ortak', .85, 18.35 + i * .075]), // Ay dolanırken her turda bir ortak yan
     [yazi.nokta, 21.06, .20, 'soz sol', .40, 19.1], [yazi.koordinat, 21.06, .02, 'dipnot sol', .40, 19.2], ['Parmağınla\novuştur', 21.06, -.18, 'dipnot sol sil', .40, SON],
     ...TUR_NOTASI.map((_, i) => i + 1).filter(n => !YOL.rakam.some(r => r[0] === n)).map(n => { const [, b, g] = cizer.yolX(n, YOL); return [`${n}`, n, b + .2 * g, 'dipnot', 0, n - .3] }), // her sayı kendi halkasının içinde
   ], [
     kat(0, [41, 53, 57, 60], 9), kat(4.6, [38, 50, 57, 62], 9), kat(8.5, [46, 53, 58, 62], 8), kat(11.1, [43, 55, 58, 62], 8.5), kat(15.3, [45, 52, 57, 60], 9),
-    kat(17.1, [46, 53, 58, 65], 8), [18.35, () => { git({ on: -.59 }, 6.5); cal([[0, 60, 81], [1.25, 62, 79], [2.15, 65, 77], [2.8, 67, 74]], .36); ses.efekt('sarmal', { siddet: 1 }) }], kat(18.45, [48, 55, 60, 64], 3.6), // iki ses iki uçtan gelip buluşur, her turda bir basamak
+    [17, () => git({ on: .30 }, 4)], kat(17.1, [46, 53, 58, 65], 8.5), [17.5, () => cal([[0, 74], [1.1, 77], [2.5, 72], [3.5, 74]], .24)], // uzun, düz bir yıl: Ay alttaki yolundan kendi ezgisiyle gelir
+    [18.35, () => { git({ on: -.59 }, 6.5); cal([[0, 60, 81], [1.25, 62, 79], [2.15, 65, 77], [2.8, 67, 74]], .36); ses.efekt('sarmal', { siddet: 1 }) }], kat(18.45, [48, 55, 60, 64], 3.6), // iki ses iki uçtan gelip buluşur, her turda bir basamak
     [18.75, () => ses.kis(.08, .2)], // vuruştan önce ses çekilir
     [YOL.sarmal[2], () => { // tokuşurlar, do fa'ya çözülür. iPhone'da sayfa titretemez, orada yalnız sesi var
       D.carpma = saat; D.patla = .001; D.egri = D.tur = YOL.sarmal[2]; git({ patla: 3.4 }, 3.4, dogru); ses.kis(1, 0, 1); ses.efekt('tokus', { siddet: 1 }); sakin || navigator.vibrate?.([110, 50, 35])
@@ -231,11 +232,12 @@ async function yola() { // Dünya küçülür, yolun başına konar ve yürür: 
     }],
     [19, () => document.querySelectorAll('.ortak').forEach(o => o.classList.add('yok'))],
   ])
-  const [t0, t1, en] = YOL.kol, X = t => cizer.yolX(t, YOL)[0], [bx, by] = cizer.yolda(ILK, YOL)
+  const [t0, t1, en, boy] = YOL.kol, X = t => cizer.yolX(t, YOL)[0], [bx, by] = cizer.yolda(ILK, YOL)
   let n = 0
   const nota = surekli(() => { // her tepede yılın notası, geniş yılların dibinde bir oktav altı
     while (D.tur >= (n + 1) / 2) { n++; if (n % 2 === 0) ses.nota(TUR_NOTASI[n / 2 - 1], { siddet: .40 + n * .006, sure: 3 }); else if (cizer.yolX(n / 2, YOL)[4] > .5) ses.nota(TUR_NOTASI[(n - 1) / 2] - 12, { siddet: .26, sure: 3 }) }
-    D.kolUc = D.tur < t0 ? kisitla(.35 - .35 * (X(t0) - X(D.tur)) / en) : kisitla(.35 + .65 * (D.tur - t0) / (t1 - t0)) // Ay Dünya'nın hizasında ilerler
+    const uzak = Math.max(0, X(t0) - X(D.tur)) / en
+    D.kolUc = D.tur < t0 ? kisitla(.35 - .35 * uzak * (en + (boy - en) * uzak ** .2) / boy) : kisitla(.35 + .65 * (D.tur - t0) / (t1 - t0)) // Ay geriden yetişir, sonra Dünya'nın hizasında ilerler
   })
   Object.assign(D, { on: -.20, sil: 1 }); bekle(1.9).then(() => git({ sil: 0 }, 1.6)) // ilk fotoğraf Dünya küçüldükten sonra belirir
   D.aci = (D.boylam - 40) * Math.PI / 180 + ILK * 3 * Math.PI + (saat + 2.6) * .5 // küçük Dünya, büyüğün bıraktığı açıdan yuvarlanmaya başlar
