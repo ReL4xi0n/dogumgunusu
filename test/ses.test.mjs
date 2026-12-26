@@ -35,10 +35,10 @@ test('isit, ses açılmadan her kaydı bir kez üretir ve arada sayfaya nefes al
   };
   let arada = 0;
   setTimeout(() => arada = uretilen.length);
-  await isit([53, 84, 'kivilcim', 'kat', 'uf', 'sarmal']);
+  await isit([53, 84, 'kivilcim', 'kat', 'uf', 'sarmal', 'tokus']);
   await isit(['kat', 53]);
   delete globalThis.AudioBuffer;
-  assert.equal(uretilen.length, 6, 'hazır kayıt yeniden üretilmemeli');
+  assert.equal(uretilen.length, 7, 'hazır kayıt yeniden üretilmemeli');
   assert.equal(arada, 1, 'ilk kayıttan sonra sıra sayfaya geçmeli');
   for (const { veri: [y] } of uretilen) {
     const tepe = y.reduce((t, v) => Math.max(t, Math.abs(v)), 0);
@@ -73,6 +73,11 @@ const oda = sn => { const g = gurultu(9), a = alcak(400); return seviye(kayit(sn
 function ruzgar(sn, db = -20) { // mikrofona çarpan hava: alçak frekanslı, dalgalanan gürültü
   const g = gurultu(1), a = alcak(150), b = alcak(1200);
   return seviye(kayit(sn, t => b(a(g())) * (1 + .4 * Math.sin(TAU * 3.1 * t) * Math.sin(TAU * 1.3 * t + 1))), db);
+}
+
+function nefes(sn, db) { // ekrana üflenince mikrofona rüzgâr değmez, uzaktan hışırtısı gelir
+  const g = gurultu(31), a = alcak(300), b = alcak(2500);
+  return seviye(kayit(sn, t => { const y = g(); return b(y - a(y)) * Math.min(1, t / .15); }), db);
 }
 
 function konusma(sn, db = -26) { // bir kadın ve bir erkek aynı anda: ünlüler, aralarda s ve h
@@ -151,7 +156,10 @@ function spektrum(x, son) {
 // Ölçümleri [saniye, güç] çiftleri olarak döndürür
 function dinle(x, fps = 60) {
   const olc = ufOlcer(SR / N);
-  return Array.from({ length: Math.floor(x.length / SR * fps) }, (_, i) => [(i + 1) / fps, olc(spektrum(x, Math.round((i + 1) / fps * SR)), 1 / fps)]);
+  return Array.from({ length: Math.floor(x.length / SR * fps) }, (_, i) => {
+    const son = Math.round((i + 1) / fps * SR);
+    return [(i + 1) / fps, olc(spektrum(x, son), 1 / fps, Float32Array.from({ length: N }, (_, k) => x[son - N + k] ?? 0))];
+  });
 }
 const arada = (okuma, a, b) => okuma.filter(([t]) => t > a && t <= b).map(([, g]) => g);
 
@@ -178,9 +186,27 @@ for (const [sr, n, fps] of [[48000, 8192, 60], [44100, 8192, 30], [48000, 4096, 
 test('ortam öğrenilirken zaten üfleniyorsa üfleme yine algılanır', () => {
   [SR, N] = [48000, 8192];
   const okuma = dinle(ruzgar(2));
-  assert.equal(Math.max(...arada(okuma, 0, .45)), 0, 'öğrenirken sıfır olmalı');
+  assert.equal(Math.max(...arada(okuma, 0, .24)), 0, 'öğrenirken sıfır olmalı');
   assert.ok(Math.min(...arada(okuma, .9, 2)) > .5, `sürerken ${Math.min(...arada(okuma, .9, 2))}`);
 });
+
+for (const [ad, ses] of Object.entries({ 'mikrofona hafifçe': ruzgar(2, -42), 'ekrana doğru, uzaktan': nefes(2, -48) }))
+  test(`${ad} üfleyince de yarım saniyede algılanır`, () => {
+    [SR, N] = [48000, 8192];
+    const okuma = dinle(ekle(oda(1).map(v => v / 4), ses));
+    assert.equal(Math.max(...arada(okuma, 0, 1)), 0);
+    assert.ok(Math.min(...arada(okuma, 1.5, 3)) > .5, `sürerken ${Math.min(...arada(okuma, 1.5, 3))}`);
+  });
+
+for (const [ad, ses] of Object.entries({
+  'mikrofon boşlukla açılsa da': () => ekle(new Float64Array(.3 * SR), ruzgar(3, -44)),
+  'telefon mikrofonun sesini kendiliğinden yükseltse de': () => oda(5).map((v, i) => v / 4 * 10 ** (Math.min(25, 6 * i / SR) / 20)),
+}))
+  test(`${ad} odanın uğultusu mumları söndürmez`, () => {
+    [SR, N] = [48000, 8192];
+    const enCok = Math.max(...dinle(ses()).map(o => o[1]));
+    assert.ok(enCok < .2, `en çok ${enCok}`);
+  });
 
 test('konuşmanın ve müziğin hemen ardından üfleyince algılanır', () => {
   [SR, N] = [48000, 8192];

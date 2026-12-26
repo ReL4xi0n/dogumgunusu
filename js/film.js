@@ -9,22 +9,22 @@ const BAS = {
   egim: 90, uzak: 4.76, hedef: 0, don: 0, mx: .5, my: .5, // harita kamerası: 90° tepeden, 0° yandan; haritanın ortası sahnenin neresinde
   yuk: 0, dolgu: 0, pasta: 0, plak: 0, karart: 0, // kat kalınlığı, dolu tepe, tepeden pastaya, tabak, karanlık
   egri: 0, egriGor: 0, say: -9, ag: 0, gok: 1, // çizilen yıl sayısı ve parlaklığı, çizgileri sayan ışık, enlem-boylam ağı, yıldızlar
-  acik: 1, serit: 1.3, ilk: ILK, ileri: 0, kolBas: 0, kolUc: 0, patla: 0, // yol: 1 düz, 0 sarılıp halka olmuş; eni; nereden başladığı; önündeki kesik kısım; katılan ikinci yol; birleşince yayılan dalga
+  acik: 1, serit: 1.3, ilk: ILK, ileri: 0, kolBas: 0, kolUc: 0, patla: 0, carpma: 0, // yol: 1 düz, 0 sarılıp halka olmuş; eni; nereden başladığı; önündeki kesik kısım; katılan ikinci yol; tokuşmanın üstünden geçen saniye ve saati
   gez: 0, on: 0, sil: 0, sis: 1, acilan: 0, // kameranın yoldaki yeri, Dünya ortanın ne kadar sağında, fotoğrafların dağılması, son fotoğrafı örten harfler ve silinen payı
   kx: 0, ky: .05, kr: 4.4, kgor: 1, boylam: -120, enlem: -25, anadolu: 0, dalga: 0, kivilcim: 0, // büyük Dünya, inen yolcu
   adaIn: 0, adaBoylam: -120, adaEnlem: -25, // kapaktaki takımada: ne kadarı su altında, nerede
-  tur: ILK, kucuk: 0, zirve: 0, havada: 0, ex: 0, ey: 0, // küçük Dünya: tamamlanan tur, büyüklük, yoldan tepeye, süzülme, kayma
+  tur: ILK, kucuk: 0, aci: 0, zirve: 0, havada: 0, ex: 0, ey: 0, // küçük Dünya: tamamlanan tur, büyüklük, dönmeye başladığı açı, yoldan tepeye, süzülme, kayma
   mum: 0, kutlu: 0, yildiz: 0, burc: 0, gokY: .60, gokGor: 1, // mumlar, dumandan doğan yıldızlar, onları birleştiren çizgi, göğün yeri ve parlaklığı
 }
-// Yol: tam sayılar halkaların tepesi, buçuklar aradaki çukur. foto: [ad, yolun neresinde, yüksekliği, boyu, ne kadar erken toparlanır], rakam: [halkası, rakam]
-// durak: [yer, ek genişlik, taban, genlik]; kol: Ay'ın yolu [Dünya'nın yoluna dolanmaya başladığı yer, birleştiği yer, geldiği uzaklık ve derinlik]; sarmal: [açıklığı, kaç tur]
-const F1 = [['f1', .60, .06, .56], ['f2', 6.5, .12, .56], ['f3', 9.5, .12, .56], ['f4', 12.5, .12, .56], ['f5', 16.5, .12, .56], ['f6', 20.7, .06, .54, .36]]
+// Yol: tam sayılar halkaların tepesi, buçuklar aradaki çukur. foto: [ad, yolun neresinde, yüksekliği, boyu, ne kadar erken toparlanır], rakam: [halkası, rakam, yana kayması]
+// durak: [yer, ek genişlik, taban, genlik]; kol: Ay'ın yolu [Dünya'ya kapıldığı yer, kalbin çentiği, ne kadar önceden göründüğü, geldiği derinlik]; sarmal: [bitip kalbin başladığı yer, kaç tur, tokuştukları yer]
+const F1 = [['f1', .60, .06, .56], ['f2', 6.5, .12, .56], ['f3', 9.5, .12, .56], ['f4', 12.5, .12, .56], ['f5', 16.5, .12, .56], ['f6', 21.06, .06, .54, .50]]
 const F2 = [['f7', 20, -.12, .54], ['f12', 21.5, .12, .42], ['f9', 23, -.12, .56], ['f11', 24.5, .12, .42], ['f8', 26, -.12, .60]]
 const YOL = {
-  taban: [.36, .135, .145], yarim: .5, foto: F1, rakam: [[6, '6'], [9, '9'], [12, '12'], [16, '16'], [19, '19']], kol: [18.35, 18.82, .55, .40], sarmal: [.105, 5.5],
-  durak: [[.5, 1.5, -.02, .10], ...[6, 9, 12, 16].flatMap(n => [[n - .5, .3, -.03, 0], [n, 0, .035, .15], [n + .5, 1.5, -.02, .13]]), [18.5, 2.6, .05, .24], [19, 0, .035, .15]],
+  taban: [.36, .135, .145], yarim: .5, foto: F1, rakam: [[6, '6'], [9, '9'], [12, '12'], [16, '16'], [19, '19', -.03]], kol: [18.35, 18.79, 1.35, .50], sarmal: [18.70, 4.5, 18.777],
+  durak: [[.5, 1.5, -.02, .10], ...[6, 9, 12, 16].flatMap(n => [[n - .5, .3, -.03, 0], [n, 0, .035, .15], [n + .5, 1.5, -.02, .13]]), [18.5, 2.6, .05, .24], [19, 0, .035, .17]],
 }
-const YENI = { taban: [.40, .12, 0], yarim: .95, foto: F2, rakam: [], kol: [0, 1, 0, 0], sarmal: [0, 0], durak: F2.map(([, t, y]) => [t, 1.05, -.75 * y, .12]) } // 20. tur
+const YENI = { taban: [.40, .12, 0], yarim: .95, foto: F2, rakam: [], kol: [0, 1, 0, 0], sarmal: [0, 0, 0], durak: F2.map(([, t, y]) => [t, 1.05, -.75 * y, .12]) } // 20. tur
 
 const D = {}, $ = s => document.querySelector(s)
 const link = new URLSearchParams('k=' + location.hash.slice(1)) // #anahtar  (kontrol için: #anahtar&t=12)
@@ -60,6 +60,8 @@ function goruntule() {
   const K = sarilan === null ? D : kare(sarilan)
   cizer.ciz(K, K.saat ?? saat)
   $('#yol').style.transform = `translateX(${$('#sahne').clientWidth * K.mx - cizer.kayma()}px)`
+  const tit = !sakin && K.patla > 0 && K.patla < .5 ? 2.5 * Math.exp(-9 * K.patla) : 0 // tokuşunca ekran belli belirsiz titrer
+  $('#tuval').style.translate = `${tit * Math.sin(K.patla * 140)}px ${tit * Math.cos(K.patla * 113)}px`
 }
 
 // ---- geri sarma ----
@@ -74,7 +76,7 @@ function notAl() {
 const ara = (a, b, u) => a === b || typeof a === 'string' ? a : typeof a === 'number' ? a + (b - a) * u : a.length === b.length ? a.map((v, i) => ara(v, b[i], u)) : a
 function kare(k) { // iki notun arası; o arada sahne değişmişse yakın olanı
   const a = kayit[Math.floor(k)], b = kayit[Math.ceil(k)], u = k % 1
-  return a.yol !== b.yol ? (u < .5 ? a : b) : Object.fromEntries(Object.keys(a).map(ad => [ad, ad === 'yazilar' ? 0 : ara(a[ad], b[ad], u)]))
+  return a.yol !== b.yol || a.carpma !== b.carpma ? (u < .5 ? a : b) : Object.fromEntries(Object.keys(a).map(ad => [ad, ad === 'yazilar' ? 0 : ara(a[ad], b[ad], u)]))
 }
 async function geriSarilsin(dugme) { // düğmeye basılana dek parmak filmi sürükler, bırakınca film kayarak durur. Sondayken ilk kaydırılan yön geridir
   const s = $('#sahne'), son = kayit.length - 1
@@ -168,10 +170,10 @@ function yolKur(yol, yazilar, olaylar) { // her karede: kamera Dünya'yı izler,
   return surekli(() => {
     const x = X(D.tur); D.gez = x - D.on; D.egri = D.tur
     D.fotolar = D.sil < 1 ? foto.map(([ad, fx, y, boy, erken]) => {
-      const u = fx - x - erken, e = u > 0 ? -1.1 + 1.68 * gecis(1.25, .12, u) : .58 - 1.68 * gecis(-.75, -1.55, u) // yaklaşınca toparlanır, geride kalınca dağılır
+      const u = fx - x - erken, e = u > 0 ? -1.1 + 1.68 * gecis(1.25, .12, u) * (ad === D.silinen ? gecis(.1, 1.6, D.patla) : 1) : .58 - 1.68 * gecis(-.75, -1.55, u) // yaklaşınca toparlanır, geride kalınca dağılır; ikisinin fotoğrafı tokuşmadan doğar
       return [ad, fx - D.gez, y, ad === D.silinen ? boy * (.66 + .34 * D.acilan) : boy, e * (1 - D.sil) - 1.1 * D.sil]
     }) : []
-    D.rakamlar = yol.rakam.flatMap(([t, r]) => { const [rx, b, g] = cizer.yolX(t, yol); return [...r].map((h, i) => [rx + (i - (r.length - 1) / 2) * .16, b + .2 * g, +h, .5 - .5 * gecis(.95, .2, rx - x) * (1 - D.sil), .32, .375 + .42 * r / 19]) })
+    D.rakamlar = yol.rakam.flatMap(([t, r, dx = 0]) => { const [rx, b, g] = cizer.yolX(t, yol); return [...r].map((h, i) => [rx + dx + (i - (r.length - 1) / 2) * .16, b + .2 * g, +h, .5 - .5 * gecis(.95, .2, rx - x) * (1 - D.sil), .32, .375 + .42 * r / 19]) })
     const sag = yari() + D.gez - .06
     yan = yan.filter(([s, sx, yas]) => (yas ? D.tur < yas : sx > sag) || coz(s))
     while (olaylar[sira] && D.tur >= olaylar[sira][0]) olaylar[sira++][1]()
@@ -181,7 +183,8 @@ function yolAl(son, hiz) { // yol eşit hızla akar, fotoğrafın yanında yava�
   const X = t => cizer.yolX(t, D.yol), sonX = X(son)[0], t0 = saat
   return new Promise(bitti => {
     const dur = surekli(dt => {
-      const [x, , , , yakin] = X(D.tur), v = Math.min((hiz - .25 * yakin) * gecis(-.1, 1.4, saat - t0), (sonX - x) * 1.6 + .015)
+      const [x, , , , yakin] = X(D.tur), [uc, , temas] = D.yol.sarmal, agir = 1 - .5 * gecis(uc - .04, uc, D.tur) * gecis(temas + .02, temas, D.tur) // kalpte yavaşlar, tokuşunca bir an donar
+      const v = D.patla > 0 && D.patla < .09 ? 0 : Math.min((hiz - .25 * yakin) * agir * gecis(-.1, 1.4, saat - t0), (sonX - x) * 1.6 + .015)
       D.egri = D.tur = Math.min(son, D.tur + dt * v * .001 / (X(D.tur + .001)[0] - x))
       if (D.tur === son) { dur(); bitti() }
     })
@@ -214,14 +217,18 @@ async function yola() { // Dünya küçülür, yolun başına konar ve yürür: 
   yaz(); git({ anadolu: 0 }, 1.4)
   const kat = (t, notalar, sure) => [t, () => ses.ped(notalar, sure, .25)]
   const dur = yolKur(YOL, [
-    ...F1.slice(0, 5).map(([ad, t]) => [yazi[ad], t, -.375, 'soz sol', ad === 'f5' ? 0 : .34, t < 1 && .5]), // beşincinin sağından ikinci yol gelir
+    ...F1.slice(0, 5).map(([ad, t]) => [yazi[ad], t, -.375, 'soz sol', ad === 'f5' ? -.34 : .34, t < 1 && .5]), // beşincinin sağından ikinci yol yükselir
     ...yazi.ortak.map((metin, i) => [metin, 18, .30 - i * .10, 'soz ortak', .85, 18.35 + i * .075]), // Ay dolanırken her turda bir ortak yan
-    [yazi.nokta, 20.7, .20, 'soz sol', .40, 19.1], [yazi.koordinat, 20.7, .02, 'dipnot sol', .40, 19.2], ['Parmağınla\novuştur', 20.7, -.18, 'dipnot sol sil', .40, SON],
+    [yazi.nokta, 21.06, .20, 'soz sol', .40, 19.1], [yazi.koordinat, 21.06, .02, 'dipnot sol', .40, 19.2], ['Parmağınla\novuştur', 21.06, -.18, 'dipnot sol sil', .40, SON],
     ...TUR_NOTASI.map((_, i) => i + 1).filter(n => !YOL.rakam.some(r => r[0] === n)).map(n => { const [, b, g] = cizer.yolX(n, YOL); return [`${n}`, n, b + .2 * g, 'dipnot', 0, n - .3] }), // her sayı kendi halkasının içinde
   ], [
     kat(0, [41, 53, 57, 60], 9), kat(4.6, [38, 50, 57, 62], 9), kat(8.5, [46, 53, 58, 62], 8), kat(11.1, [43, 55, 58, 62], 8.5), kat(15.3, [45, 52, 57, 60], 9),
-    kat(17.1, [46, 53, 58, 65], 8), [18.35, () => { git({ on: -.46 }, 6.5); cal([[0, 60, 81], [1.25, 62, 79], [2.25, 65, 77], [3, 67, 74], [3.5, 69, 72]], .36); ses.efekt('sarmal', { siddet: .6 }) }], kat(18.45, [48, 55, 60, 64], 6), // iki ses iki uçtan gelip buluşur, her turda bir basamak
-    [YOL.kol[1], () => git({ patla: 1 }, 1.8, dogru)],
+    kat(17.1, [46, 53, 58, 65], 8), [18.35, () => { git({ on: -.59 }, 6.5); cal([[0, 60, 81], [1.25, 62, 79], [2.15, 65, 77], [2.8, 67, 74]], .36); ses.efekt('sarmal', { siddet: 1 }) }], kat(18.45, [48, 55, 60, 64], 3.6), // iki ses iki uçtan gelip buluşur, her turda bir basamak
+    [18.75, () => ses.kis(.08, .2)], // vuruştan önce ses çekilir
+    [YOL.sarmal[2], () => { // tokuşurlar, do fa'ya çözülür. iPhone'da sayfa titretemez, orada yalnız sesi var
+      D.carpma = saat; D.patla = .001; D.egri = D.tur = YOL.sarmal[2]; git({ patla: 3.4 }, 3.4, dogru); ses.kis(1, 0, 1); ses.efekt('tokus', { siddet: 1 }); sakin || navigator.vibrate?.([110, 50, 35])
+      ses.ped([41, 48, 57, 60, 67], 6, .32); cal([[.6, 41, 65, 72]], .34, 4)
+    }],
     [19, () => document.querySelectorAll('.ortak').forEach(o => o.classList.add('yok'))],
   ])
   const [t0, t1, en] = YOL.kol, X = t => cizer.yolX(t, YOL)[0], [bx, by] = cizer.yolda(ILK, YOL)
@@ -231,8 +238,10 @@ async function yola() { // Dünya küçülür, yolun başına konar ve yürür: 
     D.kolUc = D.tur < t0 ? kisitla(.35 - .35 * (X(t0) - X(D.tur)) / en) : kisitla(.35 + .65 * (D.tur - t0) / (t1 - t0)) // Ay Dünya'nın hizasında ilerler
   })
   Object.assign(D, { on: -.20, sil: 1 }); bekle(1.9).then(() => git({ sil: 0 }, 1.6)) // ilk fotoğraf Dünya küçüldükten sonra belirir
-  git({ mx: .5, kx: bx - X(ILK) + D.on, ky: by, enlem: 20 }, 2.6); git({ kr: .037 }, 2.6, oranli(D.kr, .037)).then(() => { D.kgor = 0 })
-  bekle(2.3).then(() => git({ kucuk: .8 }, .35)); bekle(.9).then(() => git({ ag: 1, gok: .8, egriGor: 1 }, 2.4))
+  D.aci = (D.boylam - 40) * Math.PI / 180 + ILK * 3 * Math.PI + (saat + 2.6) * .5 // küçük Dünya, büyüğün bıraktığı açıdan yuvarlanmaya başlar
+  git({ mx: .5, kx: bx - X(ILK) + D.on, ky: by, enlem: 20, boylam: D.boylam - 40 }, 2.6); git({ kr: .037 }, 2.6, oranli(D.kr, .037))
+  bekle(1).then(() => git({ kucuk: .8 }, 1.1)); bekle(1.7).then(() => git({ kgor: 0 }, .9)) // küçülürken harfleri gerçeğe döner
+  bekle(.9).then(() => git({ ag: 1, gok: .8, egriGor: 1 }, 2.4))
   await bekle(2.5); git({ on: .22 }, 9)
   await yolAl(SON, .55)
   ses.ped([41, 53, 60, 69], 11, .32); cal([[0, 65, 69]], .36)
@@ -341,8 +350,8 @@ async function ufle() {
   const dinle = surekli(dt => {
     const g = sar ? 1 : mik ? mik.oku() : 0
     if (g < 0) parmakla()
-    birikim = g > .2 ? birikim + g * dt : 0
-    while (birikim > .10 && canli.size) { birikim -= .10; const k = [...canli]; sondur(k[Math.floor(Math.random() * k.length)]) }
+    if (g > .2) birikim += dt // hafif üfleyenin mumu da sert üfleyeninki gibi söner: hepsi bir nefeste
+    while (birikim > .05 && canli.size) { birikim -= .05; const k = [...canli]; sondur(k[Math.floor(Math.random() * k.length)]) }
   })
   await basilsin('Hazırım')
   s.addEventListener('pointerdown', sil); s.addEventListener('pointermove', sil)
@@ -351,7 +360,7 @@ async function ufle() {
     let bekliyor = true
     ses.kis(0, .3) // mikrofon açıkken film ses çalmaz: iPhone sesi bozuyor
     izin.then(v => v ? ses.mikrofon() : null).then(m => { if (!bekliyor) return m?.kapat(); if (!(mik = m)) parmakla() })
-    const t0 = saat, dur = surekli(() => { if (!canli.size) dur(); else if (saat - t0 > 10) { dur(); ipucu('Parmağınla da söndürebilirsin', 'belirgin') } })
+    const t0 = saat, dur = surekli(() => { if (!canli.size) dur(); else if (saat - t0 > 6) { dur(); ipucu('Daha yakından üfle ya da parmağınla söndür', 'belirgin') } })
     kapatilacak = () => { bekliyor = false; canli.size ? parmakla() : mik?.kapat() }
   }
   await new Promise(tamam => { const dur = surekli(() => { if (!canli.size) { dur(); tamam() } }) })
@@ -446,7 +455,7 @@ async function basla() {
       for (const [ad, foto, kal] of r) isinma.push(() => { cizer.foto(ad, foto, kal); cizer.ciz({ ...D, alev: new Float32Array(19).fill(1), duman: new Float32Array(19).fill(1), fotolar: [[ad, 0, 0, .66, .3]], rakamlar: [[0, 0, 1, 0, .4, .5]], yuk: .066, dolgu: 1, egri: 19, egriGor: 1, tur: 1, kolUc: 1, patla: .5, kucuk: 1, mum: 1, kutlu: 1, yildiz: 1, burc: 1 }, 0) })
     }
     yukle()
-    await Promise.all([new Promise(tamam => isinma.push(tamam)), sar || ses.isit([...TUR_NOTASI, 41, 43, 45, 46, 48, 'kivilcim', 'kat', 'uf', 'sarmal'])])
+    await Promise.all([new Promise(tamam => isinma.push(tamam)), sar || ses.isit([...TUR_NOTASI, 41, 43, 45, 46, 48, 'kivilcim', 'kat', 'uf', 'sarmal', 'tokus'])])
   }
   try {
     const [resimler] = await Promise.all([Promise.all(['dunya', 'rakam', 'ada'].map(a => inatla(() => resim(`veri/${a}.webp`)))), yaziHazir().catch(() => {})])

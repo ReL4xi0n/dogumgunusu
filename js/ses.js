@@ -1,4 +1,4 @@
-// Filmin bütün sesi: kodda üretilen keçeli piyano, altlık akorlar, dört efekt ve üfleme ölçümü.
+// Filmin bütün sesi: kodda üretilen keçeli piyano, altlık akorlar, beş efekt ve üfleme ölçümü.
 
 // [midi, vuruş]: ilk 19 nota (6 + 6 + 7) mumları yakar, son 6'sı mumlar sönünce ezgiyi tamamlar
 export const EZGI = [
@@ -191,14 +191,20 @@ const EFEKT = { // [saniye, (t, gürültü, kanal) => örnek, kanal sayısı]
     const u = t - .4 * (i / 7) ** .8;
     return u < 0 ? s : s + .3 * Math.sin(TAU * hz(m) * u) * Math.min(1, u / .002) * Math.exp(-u / .03);
   }, t < .4 ? 0 : (g(80, 500) * 2 + .5 * Math.sin(TAU * 349 * (t - .4))) * Math.min(1, (t - .4) / .004) * Math.exp(-(t - .4) / .035))],
-  // İki yol birbirine dolanırken: "vuuu" diye beş buçuk tur, gittikçe hızlanır, bir kulakta kısılırken öbüründe açılır; do'dan sol'e yükselir. 3,78. saniyede yollar birleşir: do'da yumuşak bir patlama
-  sarmal: [6, (t, g, kanal) => {
-    const T = 3.78, x = Math.min(1, t / T), v = Math.max(0, t - T), donus = TAU * 5.5 * (1 - Math.sqrt(1 - x)) + kanal * Math.PI;
-    const on = (.5 + .5 * Math.sin(donus)) ** 1.5, pat = v ? Math.min(1, v / .006) * Math.exp(-v / .45) : 0;
-    const faz = TAU * hz(48) * (T * (x + x ** 3 / 6) + 1.5 * v) + .6 * Math.cos(donus);
-    const u = [.5, 1, .7, .35, .3, .12].reduce((s, a, k) => s + a * (Math.sin((k + 1) * faz) + Math.sin((k + 1) * faz * 1.003)), 0);
-    const kok = [.8, 1, .6, .4, .15].reduce((s, a, k) => s + a * Math.sin(TAU * hz(48) * (k + 1) * v) * Math.exp(-v * k), 0);
-    return (Math.min(1, t / 1.1) ** 2 * (.25 + .75 * on) * Math.exp(-v / .25) * (.16 * u) + g(240, 380 + 1100 * on + 3000 * pat) * (3 * Math.min(1, t / 1.1) ** 2 * (.25 + .75 * on) * Math.exp(-v / .25) + 1.3 * pat) + .36 * kok * pat) * Math.min(1, (6 - t) / .5);
+  // İki yol birbirine dolanırken pes bir uğultu dört buçuk tur döner, bir kulaktan öbürüne geçer, gittikçe açılır; yollar iki yana ayrılınca soluğunu tutar, tokuşmadan önce susar
+  sarmal: [4, (t, g, kanal) => {
+    const T = 3.27, x = Math.min(1, t / T), donus = TAU * 4.5 * (1 - Math.sqrt(1 - x)) + kanal * Math.PI, on = .3 + .7 * (.5 + .5 * Math.sin(donus)) ** 1.5, sin = m => Math.sin(TAU * hz(m) * t);
+    const ton = [[36, .7], [48, 1], [55, .6], [60, .35], [64, .25 * x], [67, .25 * x]].reduce((s, [m, a]) => s + a * (sin(m) + sin(m + .05)), 0);
+    return Math.min(1, t / 1.3) ** 2 * (.4 + .6 * x) * oran(4 - t, 0, 4 - T) ** 1.5 * on * (.1 * ton + 1.2 * g(200, 320 + 1300 * x * on));
+  }, 2],
+  // İki gezegen iki yumruk gibi tokuşur: kuru, kalın, oturaklı tek vuruş. Hışırtısı yok. Ancak o sönünce üstünde bir akor açılır, altın tozu gibi ince sesler dökülür
+  tokus: [5, (t, g, kanal) => {
+    const inen = (f0, f1, k, u = t) => Math.sin(TAU * (f1 * u + (f0 - f1) * k * (1 - Math.exp(-u / k)))), sin = (m, u) => Math.sin(TAU * hz(m) * u), v = Math.max(0, t - .22);
+    const govde = Math.tanh(3 * inen(210, 78, .016) * Math.exp(-t / .10)) * Math.exp(-t / .13) + 1.1 * Math.tanh(2 * inen(480, 205, .010) * Math.exp(-t / .05)) * Math.exp(-t / .07), kemik = inen(900, 330, .004) * Math.exp(-t / .013) + .6 * (t < .006 ? 0 : inen(760, 300, .004, t - .006) * Math.exp(-(t - .006) / .012)); // yumruklar tam aynı anda değmez
+    const pes = inen(70, 43, .05) * Math.exp(-t / .42); // telefon duyurmaz, kulaklık duyurur
+    const akor = [[41, .7], [48, 1], [53, 1], [57, .7], [60, .6], [65, .4], [67, .3]].reduce((s, [m, a], i) => s + a * sin(m + (kanal - .5) * .06, v) * Math.exp(-v / (1.7 - i * .12)), 0) * (1 - Math.exp(-v / .12));
+    const toz = [101, 96, 93, 91, 89, 84, 81, 77].reduce((s, m, i) => { const u = v - .25 - i * .17; return u < 0 ? s : s + (1 - .6 * ((i + kanal) % 2)) * sin(m, u) * Math.min(1, u / .008) * Math.exp(-u / .4); }, 0);
+    return (Math.min(1, t / .0008) * (1.4 * govde + .75 * kemik + .5 * pes) + .22 * akor + .05 * toz) * Math.min(1, (5 - t) / .8);
   }, 2],
 };
 
@@ -228,7 +234,7 @@ export async function mikrofon() {
     oturum('play-and-record'); // iOS 'playback' oturumunda mikrofonu reddeder
     akis = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     uyandir();
-    const goz = new AnalyserNode(ac, { fftSize: 8192, smoothingTimeConstant: 0 }), db = new Float32Array(goz.frequencyBinCount);
+    const goz = new AnalyserNode(ac, { fftSize: 8192, smoothingTimeConstant: 0 }), db = new Float32Array(goz.frequencyBinCount), dalga = new Float32Array(goz.fftSize);
     kaynak = ac.createMediaStreamSource(akis);
     kaynak.connect(goz); // hoparlöre asla bağlanmaz
     const olc = ufOlcer(ac.sampleRate / goz.fftSize);
@@ -236,9 +242,9 @@ export async function mikrofon() {
     const oku = () => {
       const simdi = performance.now(), dt = Math.min(.1, (simdi - son) / 1000);
       son = simdi;
-      goz.getFloatFrequencyData(db);
+      goz.getFloatFrequencyData(db); goz.getFloatTimeDomainData(dalga);
       bos = db.some(d => d > -200) ? 0 : bos + dt;
-      const guc = olc(db, dt);
+      const guc = olc(db, dt, dalga);
       return bos > 1.5 ? -1 : guc; // mikrofon açık görünüp yalnızca sıfır veriyor: film parmağa geçsin
     };
     return { oku, kapat };
@@ -248,30 +254,28 @@ export async function mikrofon() {
   }
 }
 
-// Üflemeyi sesin biçiminden tanır: alçak, sürekli ve pürüzlü. Konuşma, şarkı ve müzik sivri tepelidir, alkış tizdir.
+// Üflemeyi sesin biçiminden tanır: her perdede pürüzlü, sürekli, vuruşsuz. Konuşma, şarkı ve müzik sivri tepelidir, alkış tek tek vuruştur.
+// Ekrana üflenince mikrofona rüzgâr değmeyebilir, yalnız hışırtısı gelir: o da yeter
 export function ufOlcer(hzKutu) {
-  let gecen = 0, esik = -50, duz = -10, a = 0, b = 0;
-  const oda = [];
-  return (db, dt) => {
-    let alt = 0, hepsi = 0, log = 0, egik = 0, n = 0;
-    for (let i = Math.ceil(100 / hzKutu); i * hzKutu < 8000; i++) { // 100 Hz altını bazı iPhone'lar kesiyor
-      const d = db[i] > -120 ? db[i] : -120, g = 10 ** (d / 10);
-      hepsi += g;
-      if (i * hzKutu < 600) {
-        const e = d + 20 * Math.log10(i); // rüzgârın eğimini düzler, geriye yalnızca sivrilikler kalır
-        alt += g; log += e; egik += 10 ** (e / 10); n++;
+  let bekleme = 0, gecen = 0, zemin = 0, a = 0, b = 0;
+  return (db, dt, dalga) => {
+    if (!gecen && (bekleme += dt) < .8 && !dalga.subarray(0, 64).some(v => v)) return 0; // mikrofon açılırken boş örnek gelir, oda onunla ölçülmez
+    let guc = 0, duz = 0, tepe = 0, kare = 1e-12;
+    for (let f = 100; f < 6400; f *= 2) { // oktav oktav; 100 Hz altını bazı telefonlar kesiyor
+      let p = 0, l = 0, n = 0;
+      for (let i = Math.ceil(f / hzKutu); i * hzKutu < 2 * f; i++, n++) {
+        const d = Math.max(-120, db[i]);
+        p += 10 ** (d / 10); l += d;
       }
+      guc += p; duz += p * (l / n - 10 * Math.log10(p / n)); // gürültüde -2,5, tek tek seslerde -8'in altı
     }
-    const seviye = 10 * Math.log10(alt), yumusat = s => 1 - Math.exp(-dt / s);
-    duz += (Math.max(-10, log / n - 10 * Math.log10(egik / n)) - duz) * yumusat(.12);
-    if (gecen < .5) {
-      gecen += dt;
-      oda.push(seviye);
-      const orta = oda.sort((x, y) => x - y)[oda.length >> 1];
-      esik = orta < -44 ? Math.max(-50, orta + 12) : -50; // daha yükseği oda değil, konuşma ya da nefestir
-      return 0;
-    }
-    const s = oran(duz, -6, -4) * oran(alt / hepsi, .35, .5) * oran(seviye, esik, esik + 12);
+    for (const v of dalga) { tepe = Math.max(tepe, Math.abs(v)); kare += v * v; }
+    const seviye = 10 * Math.log10(guc), sivri = 20 * Math.log10(tepe / Math.sqrt(kare / dalga.length)), yumusat = s => 1 - Math.exp(-dt / s);
+    gecen += dt;
+    zemin = gecen < .25 ? seviye : Math.min(seviye, zemin + (a > .1 ? 1.5 : 6) * dt); // odanın en sessiz hâli
+    if (gecen < .25) return 0;
+    const esik = zemin < -44 ? Math.max(-66, zemin + 8) : -50; // daha yükseği oda değil, konuşma ya da nefestir
+    const s = oran(duz / guc, -6, -4.5) * oran(-sivri, -17, -15) * oran(seviye, esik, esik + 7);
     a += (s - a) * yumusat(s > a ? .09 : .05); // art arda iki kez: tek bir çırpış ya da "p" geçemez
     b += (a - b) * yumusat(a > b ? .09 : .05);
     return oran(b, .3, .8);

@@ -8,6 +8,7 @@ const NG = 24 // mürekkep basamağı; her basamakta üç ayrı harf
 const NM = 96 // fotoğrafları yazan cümlelerin toplam harf sayısı en çok bu kadar
 const YAZI = 'Plex,Menlo,Consolas,monospace'
 const ND = 16 // yoldaki durak sayısı en çok bu kadar
+const ACIKLIK = .105, KALP = .17, EKSEN = [.0995, .995] // sarmalın açıklığı, sonundaki kalbin boyu ve hafif eğik ekseni; birimi ekran boyu
 // Okul haritalarındaki yükselti basamakları: derin deniz, sığ deniz | 0, 200, 500, 1000, 1500, 2000, 3000+ metre
 const RAMPA = [[0, '#0d2a4d'], [.098, '#1f5287'], [.182, '#3a7fb5'], [.238, '#6baad3'], [.304, '#7fc0dd'], [.345, '#93cde2'], [.365, '#4f9d55'], [.462, '#a3cb7f'], [.526, '#efe08a'], [.60, '#e9b355'], [.66, '#cc8b4c'], [.71, '#8d5b35'], [.80, '#f5f4f2'], [1, '#ffffff']]
 const ZEMIN_RENK = 'vec3(.020,.050,.094)'
@@ -19,7 +20,7 @@ precision highp float;precision highp int;precision highp sampler2D;
 #define ADA_BOY 1.
 #define L vec3(.3,.55,.15)
 uniform float uT,uTik,uYuk,uDolgu,uPasta,uDon,uKarart,uMumIsik;
-uniform mat4 uK;uniform vec2 uHucre,uN,uMer;uniform vec3 uAc;uniform float uKay;uniform vec4 uKol,uSarmal,uDurak[${ND}],uTaban;
+uniform mat4 uK;uniform vec2 uHucre,uN,uMer;uniform vec3 uAc;uniform float uKay;uniform vec4 uKol,uSarmal,uKalp,uDurak[${ND}],uTaban;
 uniform sampler2D uRampa;
 float h1(vec2 p){vec3 q=fract(vec3(p.xyx)*.1031);q+=dot(q,q.yzx+33.33);return fract((q.x+q.y)*q.z);}
 float bulut(vec2 p){vec2 i=floor(p),f=p-i;f=f*f*(3.-2.*f);return mix(mix(h1(i),h1(i+vec2(1,0)),f.x),mix(h1(i+vec2(0,1)),h1(i+1.),f.x),f.y);}
@@ -47,12 +48,16 @@ vec4 yolX(float t){ // x, taban, genlik, halka
   return vec4(x,b,g,uTaban.z*pow(g/uTaban.y,1.35));
 }
 vec2 yolda(float t){vec4 k=yolX(t);return 2.38*vec2(k.x-uAc.x-k.w*sin(2.*PI*t),k.y+k.z*cos(2.*PI*t));} // 2.38: harita birimi / ekran boyu
-// İki yol ortak merkezin iki yanında döner, döndükçe yaklaşır ve hızlanır. xy: Ay'ın merkezden sapması, z: öne gelmesi, w: Dünya'nın karşı yana sapma payı (JS'teki sarmal() ile aynı formül)
-vec4 sarmal(float t){
-  float e=clamp((yolX(t).x-uSarmal.x)/(uSarmal.y-uSarmal.x),0.,1.);if(e>=1.)return vec4(0);
-  vec2 T=normalize(yolda(t+.002)-yolda(t-.002));float f=2.*PI*uSarmal.w*(1.-sqrt(1.-e)),k=pow(1.-e,.45);
-  return vec4(2.38*uSarmal.z*k*(vec2(T.y,-T.x)*cos(f)-.25*T*sin(f)),k*sin(f),smoothstep(0.,.25,e));
+// Ay ile Dünya (yan: 1 Ay, -1 Dünya) ortak merkezin iki yanında döner, döndükçe yaklaşır ve hızlanır; sonra iki yana açılır, birer yarım kalp çizip tepesinde tokuşur. xy: yeri, z: öne gelmesi (JS'teki govde() ile aynı formül)
+vec3 govde(float t,float yan){
+  vec2 p=yolda(t);if(t>=uKol.y)return vec3(p,0);
+  float x=yolX(t).x,u=clamp((x-uSarmal.x)/(uSarmal.y-uSarmal.x),0.,1.);
+  if(x>uSarmal.y){float w=(x-uSarmal.y)/(uSarmal.z-uSarmal.y),a=PI*(1.-w)-.375*sin(2.*PI*w),s=sin(a);const vec2 E=vec2(${EKSEN});
+    return vec3(2.38*(uKalp.xy-vec2(uAc.x,0)+${KALP / 22}*(16.*s*s*s*yan*vec2(E.y,-E.x)+(17.+13.*cos(a)-5.*cos(2.*a)-2.*cos(3.*a)-cos(4.*a))*E)),0);}
+  vec2 T=normalize(yolda(t+.002)-yolda(t-.002));float f=2.*PI*uSarmal.w*(1.-sqrt(1.-u)),k=pow(1.-u,.45)*(yan>0.?1.:-smoothstep(0.,.25,u));
+  return vec3(p+2.38*(${ACIKLIK}*k*(vec2(T.y,-T.x)*cos(f)-.25*T*sin(f))+uKalp.zw*u*u*u),k*sin(f));
 }
+float dalga(float s){return 1.3*(1.-exp(-1.9*s));} // birleşmeden s saniye sonra dalganın yarıçapı, ekran boyu
 float acik(float t){float p=clamp((1.-uAc.y)*1.9-(1.-t/19.)*.9,0.,1.);return 1.-p*p*(3.-2.*p);} // yol sondan başa sarılır
 `
 const CIKIS = `layout(location=0) out vec4 c0;layout(location=1) out vec4 c1;layout(location=2) out vec4 c2;
@@ -91,16 +96,19 @@ vec3 dunya(vec2 q,float lod,out float kara,out float isik,out vec2 ll){
 const PARCA = {
   // ---- 1. geçiş ----
   zemin: [TAM, CIKIS + `
-uniform vec4 uKam;uniform float uOdak,uAg,uPlak;
+uniform vec4 uKam;uniform vec3 uPatla;uniform float uOdak,uAg,uPlak;
 void main(){
   vec2 q=(gl_FragCoord.xy*uHucre-uMer)/uOdak;
   vec3 r=vec3(.16,.36,.52),e=vec3(0);float m=0.;
   float yz=uKam.y*q.y-uKam.x,yy=uKam.x*q.y+uKam.y; // ışının haritaya değdiği yer
   if(yz<-.02){
     float t=(uKam.w+uKam.x*uKam.z)/-yz;vec2 w=vec2(q.x*t,yy*t-uKam.y*uKam.z);
-    float c=cos(uDon),n=sin(uDon);vec2 d=mat2(c,-n,n,c)*w+vec2(uAc.x*2.38,0),a=abs(fract(d/.55+.5)-.5)*.55,b=.5*fwidth(d);
+    float c=cos(uDon),n=sin(uDon);vec2 d=mat2(c,-n,n,c)*w+vec2(uAc.x*2.38,0),z=d-2.38*uPatla.xy;
+    float s=uPatla.z,ka=0.,l=length(z)/2.38;if(s>-3.&&s<0.)ka=sin(2.*atan(z.y,z.x)+24.*l+35.6*sqrt(-s))*exp(-2.6*l)*smoothstep(0.,.12,l)*pow(1.+s/3.,2.);else if(s<3.4){float x=l-dalga(s);ka=sin(x*26.)*exp(-14.*x*x-.9*s);}
+    d+=z/(l*2.38+1e-4)*ka*.15; // kütleçekim dalgası: birbirine dolanan iki cisim haritanın çizgilerini titretir, birleşince dalga açılır
+    vec2 a=abs(fract(d/.55+.5)-.5)*.55,b=.5*fwidth(d);
     bool x=a.x<b.x,y=a.y<b.y;float sol=uAg*exp(-w.y*w.y*.045);
-    if(x||y){float g=(x&&y?.12:.055)*sol;if(g>m){m=g;r=vec3(.17,.32,.44);}}
+    if(x||y){float g=(x&&y?.12:.055)*sol*(1.+5.*abs(ka));if(g>m){m=g;r=vec3(.17,.32,.44)*(1.+1.6*abs(ka));}}
     float R=length(w);
     if(uPlak>0.){ // tabak ve pastanın gölgesi
       float ic=smoothstep(1.17,1.14,R)*uPlak;
@@ -154,7 +162,7 @@ void main(){
   c1=vec4(0,0,.5+.5*ps,uDolgu>.5&&uTur==1&&i<18.?.5:0.);c2=vec4(k*kr*.05,1);
 }`],
   egri: [`uniform float uSerit;out float vD,vI,vS,vG;out vec2 vYon;
-vec2 yer(float i,float s){float m=acik(i+s),t=uTaban.w+i+s;vec2 h=kat(min(i,18.),PI*.5+s*2.*PI);vec4 a=t>uKol.x&&t<uKol.y?sarmal(t):vec4(0);return m>0.?mix(h,yolda(t)-a.xy*a.w,m):h;}
+vec2 yer(float i,float s){float m=acik(i+s),t=uTaban.w+i+s;vec2 h=kat(min(i,18.),PI*.5+s*2.*PI);return m>0.?mix(h,t>uKol.x&&t<uKol.y?govde(t,-1.).xy:yolda(t),m):h;}
 void main(){
   float i=float(gl_InstanceID),s=float(gl_VertexID/2)/384.,k=float(gl_VertexID&1)*2.-1.,z=(i+1.)*uYuk;
   vec4 p=uK*vec4(yer(i,s),z,1),a=uK*vec4(yer(i,s-.003),z,1),b=uK*vec4(yer(i,s+.003),z,1);
@@ -174,7 +182,7 @@ void main(){
   if(!ileri)e=vec3(1.,.9,.7)*(exp(-bas*26.)*.7*(1.-uDolgu)+.55*exp(-(i-uSay)*(i-uSay)*.45));r+=e;
   float ac=uSerit*acik(i+vS);
   if(ac>.3){ // yol: harflerden bir şerit, önü parlak arkası sönük (yörüngenin uzak yarısı)
-    float t=uTaban.w+i+vS,o=vD/vG,on=.62+.38*cos(2.*PI*t-.6),x;if(t>uKol.y-.5&&uSarmal.z>0.)on=max(on,.73);x=(1.-o*o)*on*g;if(ileri)x*=.30*smoothstep(-uIleri,0.,bas);if(t>uKol.y&&uSarmal.z>0.&&o<-.30)r=vec3(.40,.82,1.);r=r/1.08*(.35+.95*x);
+    float t=uTaban.w+i+vS,o=vD/vG,on=.62+.38*cos(2.*PI*t-.6),x;if(t>uKol.y-.5&&uSarmal.w>0.)on=max(on,.73);x=(1.-o*o)*on*g;if(ileri)x*=.30*smoothstep(-uIleri,0.,bas);if(t>uKol.y&&uSarmal.w>0.&&o<-.30)r=vec3(.40,.82,1.);r=r/1.08*(.35+.95*x);
     c0=vec4(r,clamp(.10+.95*x,.05,.98));c1=vec4(0,0,.75,0);c2=vec4(r*x*.22+e*g,1);return;
   }
   vec2 d=normalize(vYon);float y=d.y<0.||(d.y==0.&&d.x<0.)?-1.:1.;d*=y;
@@ -196,9 +204,9 @@ void main(){
   c0=vec4(r,clamp(.34+dot(r,L)*.72,.12,.98));c1=vec4(0,0,1,0);c2=vec4(r*r*.08,1);
 }`],
   kol: [`uniform float uSerit;out float vO,vS,vOn;
-vec3 yer(float s){ // Ay'ın yolu: alttan gelir, Dünya'nınkiyle dolanır (JS'teki kolda() ile aynı formül). z: öne gelme
-  float q=(clamp(s,0.,1.)-.35)/.65,t=mix(uKol.x,uKol.y,max(q,0.));vec2 T=normalize(yolda(t+.002)-yolda(t-.002));vec4 a=sarmal(t);q=min(q,0.);
-  return vec3(yolda(t)+a.xy+2.38*(T*q*uKol.z-vec2(0,uKol.w*q*q)),a.z);
+vec3 yer(float s){ // Ay'ın yolu: ekranın altından ağır ağır yükselir, Dünya'nın çevresinde süzülür, sonra sarmala kapılır (JS'teki kolda() ile aynı formül). z: öne gelme
+  s=clamp(s,0.,1.);float q=max(1.-s/.35,0.),h=1.-exp(-q/.12);vec3 y=govde(mix(uKol.x,uKol.y,max(s-.35,0.)/.65),1.);
+  y.xy-=2.38*(.24*normalize(yolda(uKol.x+.002)-yolda(uKol.x-.002))*h+vec2(.17,uKol.w)*(q-.12*h));return y;
 }
 void main(){
   float s=float(gl_VertexID/2)/240.,k=float(gl_VertexID&1)*2.-1.;
@@ -208,17 +216,31 @@ void main(){
 }`, CIKIS + `
 in float vO,vS,vOn;uniform float uEgriGor;uniform vec2 uKolUc;
 void main(){
-  if(vS<uKolUc.x||vS>uKolUc.y)discard;float gir=smoothstep(0.,.16,vS-uKolUc.x),x=(1.-vO*vO)*uEgriGor*gir;vec3 r=vec3(.40,.82,1.)/1.08*(.35+.95*x)*vOn;
+  if(vS<uKolUc.x||vS>uKolUc.y)discard;float gir=uKolUc.x>0.?smoothstep(0.,.16,vS-uKolUc.x):1.,x=(1.-vO*vO)*uEgriGor*gir;vec3 r=vec3(.40,.82,1.)/1.08*(.35+.95*x)*vOn;
   c0=vec4(r,clamp(.10+.95*x,.05,.98)*gir);c1=vec4(0,0,.75,0);c2=vec4(r*x*.22+vec3(.5,.8,1.)*exp((vS-uKolUc.y)*60.)*.5,1);
 }`],
   patla: [`uniform vec3 uPatla;out vec2 vP;
-void main(){vP=kose()*1.2;gl_Position=uK*vec4(2.38*(uPatla.xy-vec2(uAc.x,0)+vP),0,1);gl_Position.z=-.99*gl_Position.w;}`, CIKIS + `
+void main(){vP=kose()*1.6;gl_Position=uK*vec4(2.38*(uPatla.xy-vec2(uAc.x,0)+vP),0,1);gl_Position.z=.99*gl_Position.w;}`, CIKIS + `
 in vec2 vP;uniform vec3 uPatla;
-void main(){ // iki yol birleşince harflerden bir dalga yayılır: yarısı Dünya'nın altını, yarısı Ay'ın mavisi, dönerek
-  float u=uPatla.z,r=length(vP),R=1.15*(1.-pow(1.-u,2.4)),w=.022+.05*u,k=h1(floor(gl_FragCoord.xy)+uTik);
-  float d=(r-R)/w,h=exp(-d*d)*pow(1.-u,1.6)*(.25+.95*k),i=exp(-r*r/(.0025+.06*u)-11.*u)*1.5,v=h+i;if(v<.07)discard;
-  vec3 c=mix(vec3(1.,.80,.42),vec3(.40,.82,1.),smoothstep(-.35,.35,sin(atan(vP.y,vP.x)-9.*u)));c=mix(c,vec3(1.,.97,.90),clamp(i,0.,1.));
-  c0=vec4(c*min(1.25,.35+v),clamp(.12+.86*v,.12,.98));c1=vec4(0,0,.75,0);c2=vec4(c*h*.35+vec3(1.,.93,.80)*i*1.6,1);
+float kenar(vec2 p){ // kalbin kenarına uzaklık, içi eksi; ucu (0,0), çentiği (0,1)
+  p.x=abs(p.x);if(p.x+p.y>1.)return length(p-vec2(.25,.75))-.3536;
+  vec2 a=p-vec2(0,1),b=p-.5*max(p.x+p.y,0.);return sqrt(min(dot(a,a),dot(b,b)))*sign(p.x-p.y);
+}
+void main(){ // tokuşma (s: saniye): bir an donar, beyaz çakar; kalbin içi ışır, kalp biçiminde bir dalga açılır, altın tozu saçılır. Yolun ve rakamın arkasında durur
+  const vec2 E=vec2(${EKSEN});const float K=${KALP};
+  float s=uPatla.z,u=max(s-.09,0.),r=length(vP),x=dot(vP,vec2(E.y,-E.x)),y=dot(vP,E),bitis=1.-smoothstep(2.4,3.4,s);
+  float cek=1.5*exp(-5.*u)*exp(-r*r/(.0030+.030*u)),uz=.16+.75*(1.-exp(-7.*u)),en=.006+.030*abs(y);
+  float dem=exp(-4.*u)*exp(-x*x/(en*en))*smoothstep(uz,0.,abs(y));
+  vec2 q=vec2(x,y+K+.042);const vec2 O=vec2(0,.6*K); // kalbin ucuna göre
+  float b=1.+8.*(1.-exp(-1.15*u)),n=h1(floor(gl_FragCoord.xy)+uTik),d=kenar(((q-O)/b+O)/K)*K*b,w=.008+.030*u;
+  float hal=bitis*min(1.,s*9.)*exp(-1.25*u)*exp(-d*d/(w*w))*(.7+.5*n),ic=bitis*exp(-1.1*u)*smoothstep(.004,-.035,kenar(q/K)*K)*(.40+.22*n);
+  float toz=0.;for(int i=0;i<44;i++){float f=float(i),o=h1(vec2(f,3.)),h=.20+1.05*h1(vec2(f,7.)),e=6.2832*h1(vec2(f,11.));vec2 v=vec2(cos(e),sin(e))*h;
+    vec2 p0=v*(1.-exp(-2.2*u))-vec2(0,.06*u*u),p1=v*(1.-exp(-2.2*max(u-.03,0.)))-vec2(0,.06*u*u),pa=vP-p1,ba=p0-p1;float l=length(pa-ba*clamp(dot(pa,ba)/(dot(ba,ba)+1e-6),0.,1.));
+    toz=max(toz,smoothstep(.012,.004,l)*(1.-smoothstep(.7+1.5*o,1.3+1.9*o,u))*(.55+.45*sin(uT*(5.+6.*o)+f)));}
+  toz*=step(.001,u);float v=max(max(cek,dem),max(max(hal,ic),toz));if(v<.035)discard;
+  vec3 iki=mix(vec3(1.,.92,.78),vec3(.42,.82,1.),smoothstep(-.10,.10,x/b)); // sol yarısı Dünya'nın izinden, sağ yarısı Ay'ınkinden
+  vec3 t=iki*hal+vec3(1.,.70,.50)*ic+vec3(1.,.96,.90)*(cek*1.6+dem*1.2)+vec3(1.,.90,.70)*toz*1.2;
+  c0=vec4(t/max(1.,max(t.r,max(t.g,t.b))/1.15)+.02,clamp(v,.05,.98));c1=vec4(0,0,toz>ic+cek+dem?.2:.5,0);c2=vec4(iki*hal*.30+vec3(1.,.62,.42)*ic*.35+vec3(1.,.93,.86)*(cek*1.4+dem*.5)+vec3(1.,.75,.42)*toz*.7,1);
 }`],
   mum: [`uniform float uMum;out vec2 vU;out float vI;
 void main(){
@@ -452,16 +474,22 @@ export function kur(tuval, dunyaResmi, rakamResmi, adaResmi) {
   const kar = (a, b, x) => a + (b - a) * x, gecis = (a, b, x) => { const u = Math.min(1, Math.max(0, (x - a) / (b - a))); return u * u * (3 - 2 * u) }
   const yolX = (t, yol) => { const { taban: [w0, g0, h0], durak, yarim } = yol; let x = w0 * t, b = 0, g = g0, k = 0; for (const [a, w, y, h] of durak) { const u = Math.min(1, Math.max(-1, (t - a) / yarim)), c = .5 + .5 * Math.cos(Math.PI * u); x += w * yarim * .5 * (u + Math.sin(Math.PI * u) / Math.PI + 1); b += y * c; g += h * c; k += w * c } return [x, b, g, h0 * (g / g0) ** 1.35, Math.min(1, Math.max(k, (g - g0) / .13))] }
   const yolda = (t, yol) => { const [x, b, g, h] = yolX(t, yol); return [x - h * Math.sin(2 * Math.PI * t), b + g * Math.cos(2 * Math.PI * t)] }
-  const sarmal = (t, yol) => { // [Ay'ın ortak merkezden sapması, öne gelmesi, Dünya'nın karşı yana sapma payı, yolun yönü]
-    const { kol: [t0, t1], sarmal: [gen, tur] } = yol, xA = yolX(t0, yol)[0], e = Math.min(1, Math.max(0, (yolX(t, yol)[0] - xA) / (yolX(t1, yol)[0] - xA)))
-    const a = yolda(t - .002, yol), b = yolda(t + .002, yol), n = Math.hypot(b[0] - a[0], b[1] - a[1]), X = (b[0] - a[0]) / n, Y = (b[1] - a[1]) / n
-    const f = 2 * Math.PI * tur * (1 - Math.sqrt(1 - e)), k = (1 - e) ** .45, c = gen * k * Math.cos(f), d = -.25 * gen * k * Math.sin(f)
-    return [Y * c + X * d, -X * c + Y * d, k * Math.sin(f), gecis(0, .25, e), X, Y]
+  const yon = (t, yol) => { const a = yolda(t - .002, yol), b = yolda(t + .002, yol), n = Math.hypot(b[0] - a[0], b[1] - a[1]); return [(b[0] - a[0]) / n, (b[1] - a[1]) / n] }
+  const kalpUcu = yol => { const [x, y] = yolda(yol.kol[1], yol); return [x - KALP * EKSEN[0], y - KALP * EKSEN[1]] }
+  const govde = (t, yol, yan) => { // yan: 1 Ay, -1 Dünya; [yeri, öne gelmesi]
+    const { kol: [t0, t1], sarmal: [uc, tur] } = yol, [px, py] = yolda(t, yol), x = yolX(t, yol)[0], x0 = yolX(t0, yol)[0], xu = yolX(uc, yol)[0], [kx, ky] = kalpUcu(yol), { sin, cos, PI } = Math
+    if (t >= t1) return [px, py, 0]
+    if (x > xu) {
+      const w = (x - xu) / (yolX(t1, yol)[0] - xu), a = PI * (1 - w) - .375 * sin(2 * PI * w), k = KALP / 22, i = 16 * sin(a) ** 3 * yan * k, j = (17 + 13 * cos(a) - 5 * cos(2 * a) - 2 * cos(3 * a) - cos(4 * a)) * k
+      return [kx + i * EKSEN[1] + j * EKSEN[0], ky - i * EKSEN[0] + j * EKSEN[1], 0]
+    }
+    const u = Math.min(1, Math.max(0, (x - x0) / (xu - x0))), [X, Y] = yon(t, yol), [ux, uy] = yolda(uc, yol)
+    const f = 2 * PI * tur * (1 - Math.sqrt(1 - u)), k = (1 - u) ** .45 * (yan > 0 ? 1 : -gecis(0, .25, u)), c = ACIKLIK * k * cos(f), d = -.25 * ACIKLIK * k * sin(f)
+    return [px + Y * c + X * d + (kx - ux) * u ** 3, py - X * c + Y * d + (ky - uy) * u ** 3, k * sin(f)]
   }
-  const dunyada = (t, yol) => { const [x, y] = yolda(t, yol), [dx, dy, , p] = sarmal(t, yol); return [x - dx * p, y - dy * p] }
   const kolda = (s, yol) => { // Ay'ın yeri ve öne gelmesi
-    const { kol: [t0, t1, en, boy] } = yol, u = (s - .35) / .65, q = Math.min(u, 0), t = kar(t0, t1, Math.max(u, 0)), [x, y] = yolda(t, yol), [dx, dy, on, , X, Y] = sarmal(t, yol)
-    return [x + dx + X * q * en, y + dy + Y * q * en - boy * q * q, on]
+    const { kol: [t0, t1, , boy] } = yol, q = Math.max(1 - s / .35, 0), h = 1 - Math.exp(-q / .12), [x, y, on] = govde(kar(t0, t1, Math.max(s - .35, 0) / .65), yol, 1), [X, Y] = yon(t0, yol)
+    return [x - .24 * X * h - .17 * (q - .12 * h), y - .24 * Y * h - boy * (q - .12 * h), on]
   }
   const D2R = Math.PI / 180, sakin = matchMedia('(prefers-reduced-motion: reduce)').matches
   const burcYeri = ([x, y]) => [en * .745 + x * U * .32, boy * sonD.gokY + y * U * .32] // takımyıldız göğün sağında durur
@@ -489,8 +517,11 @@ export function kur(tuval, dunyaResmi, rakamResmi, adaResmi) {
       const a = i * 2.4 + 2.6 * t, r = U * (.04 + .05 * (i * 5 % 19) / 19) * b, y0 = kalkis[i][1] + Math.min(9, 1 + 4 * D.duman[i]) * CH
       if (t > 0) koy(5 + i, [kar(kalkis[i][0], hx, q) + r * Math.cos(a), kar(y0, hy, q) + r * .6 * Math.sin(a) + U * .06 * b], U * (.0034 + .0042 * yildiz[2]) * (1 + .5 * b), D.gokGor * Math.min(1, t * 9) * (.80 + .20 * Math.sin(sn * (1 + i * .37 % 1) + i * 2)), 1, .90, .70)
     })
+    const { kol: [t0, t1], sarmal: [uc, tur, temas] } = D.yol, patla = D.patla || (D.kolUc - .35 - .65 * (temas - t0) / (t1 - t0)) * 5.8 // tokuşmadan bu yana geçen saniye; öncesinde kalan, eksi
+    const [ay, dunya] = [1, -1].map(yan => govde(Math.min(D.tur, temas), D.yol, yan)), orta = [(ay[0] + dunya[0]) / 2, (ay[1] + dunya[1]) / 2], ucu = kalpUcu(D.yol), ucta = yolda(uc, D.yol)
+    if (D.patla > 0 && D.patla < .6) koy(0, [mer[0] + (orta[0] - gez) * U, mer[1] + orta[1] * U], U * (.020 + .05 * D.patla), (1 - D.patla / .6) ** 3, 1, .95, .86) // tokuşma anının çakması
     const G = {
-      uK: K, uHucre: [CW, CH], uN: N, uT: sn % 1000, uTik: sakin ? 0 : Math.floor(sn * 9) % 997, uDpr: dpr, uMer: [mer[0] + kay, mer[1]], uAc: [gez, D.acik, D.yol.yarim], uKol: D.yol.kol, uSarmal: [yolX(D.yol.kol[0], D.yol)[0], yolX(D.yol.kol[1], D.yol)[0], ...D.yol.sarmal], uPatla: [...yolda(D.yol.kol[1], D.yol), D.patla], uSerit: D.serit, uIleri: D.ileri, uKay: (S - kay) / CW, uKayPx: kay, uTaban: [...D.yol.taban, D.ilk], uDurak: Array.from({ length: ND }, (_, k) => D.yol.durak[k] ?? [-9, 0, 0, 0]).flat(), uOdak: kam.f, uKam: kam.kam,
+      uK: K, uHucre: [CW, CH], uN: N, uT: sn % 1000, uTik: sakin ? 0 : Math.floor(sn * 9) % 997, uDpr: dpr, uMer: [mer[0] + kay, mer[1]], uAc: [gez, D.acik, D.yol.yarim], uKol: D.yol.kol, uSarmal: [...[t0, uc, t1].map(t => yolX(t, D.yol)[0]), tur], uKalp: [...ucu, ucu[0] - ucta[0], ucu[1] - ucta[1]], uPatla: [...orta, patla], uSerit: D.serit, uIleri: D.ileri, uKay: (S - kay) / CW, uKayPx: kay, uTaban: [...D.yol.taban, D.ilk], uDurak: Array.from({ length: ND }, (_, k) => D.yol.durak[k] ?? [-9, 0, 0, 0]).flat(), uOdak: kam.f, uKam: kam.kam,
       uYuk: D.yuk, uDolgu: D.dolgu, uPasta: D.pasta, uDon: D.don, uPlak: D.plak, uKarart: D.karart, uMumIsik: D.alev.reduce((a, b) => a + b, 0) / 19 * (.92 + .08 * Math.sin(sn * 11)),
       uAg: D.ag, uGok: D.gok, uEgri: D.egri, uEgriGor: D.egriGor, uMum: D.mum, uAlev: D.alev, uAlevBoy: U * .092, uAlevYer: pasta.flatMap(p => [p[0], p[1], 0, 0]), uDuman: D.duman, uKalkis: kalkis.flatMap(p => [p[0], p[1], 0, 0]),
       uKure: kure, uBak: [D.boylam * D2R, D.enlem * D2R], uGunes: D.gunes, uYon: D.yon, uAdaYer: [D.adaBoylam * D2R, D.adaEnlem * D2R, 4.4, D.adaIn], uAnadolu: D.anadolu, uDalga: D.dalga, uNokta: nokta, uNoktaRenk: renk,
@@ -514,7 +545,7 @@ export function kur(tuval, dunyaResmi, rakamResmi, adaResmi) {
       kabart(tKutlu, [1, kutluOran], [[.10 + w / 2 - mer[0] / U + gez, (boy / 2 - mer[1]) / U, 0, .5 - .5 * D.kutlu, w / kutluOran, .74]], [1, .94, .87, .20])
     }
     if (D.kolUc > D.kolBas) { kullan('kol', { ...G, uKolUc: [D.kolBas, D.kolUc] }); gl.drawArraysInstanced(SERIT, 0, 482, 1) }
-    if (D.patla > 0 && D.patla < 1) { kullan('patla', G); gl.drawArrays(SERIT, 0, 4) }
+    if (D.patla > 0 && D.patla < 3.4) { kullan('patla', G); gl.drawArrays(SERIT, 0, 4) }
     if (D.egri > 0) { kullan('egri', G); gl.drawArraysInstanced(SERIT, 0, 770, D.acik > 0 ? 20 : 19) }
     if (D.mum > 0) { kullan('mum', G); gl.drawArraysInstanced(SERIT, 0, 4, 19) }
     { kullan('duman', G); gl.drawArraysInstanced(SERIT, 0, 4, 19) }
@@ -536,13 +567,16 @@ export function kur(tuval, dunyaResmi, rakamResmi, adaResmi) {
     }
     kullan('nokta', G); gl.drawArraysInstanced(SERIT, 0, 4, 24)
     if (D.kucuk > 0) { // küçük Dünya yıldızların önünden geçer; Ay kendi yolundan gelir, yollar birleşince onun çevresinde döner
-      const [yx, yy] = dunyada(D.tur, D.yol), y = [mer[0] + (yx - gez) * U, mer[1] + yy * U], z = izdusum(.11 * (1 - D.pasta), .09 * (1 - D.pasta), ustZ + .20 + .24 * D.pasta + .40 * D.mum), q = D.zirve
+      const [yx, yy] = govde(D.tur, D.yol, -1), y = [mer[0] + (yx - gez) * U, mer[1] + yy * U], z = izdusum(.11 * (1 - D.pasta), .09 * (1 - D.pasta), ustZ + .20 + .24 * D.pasta + .40 * D.mum), q = D.zirve
       const yer = [kar(y[0], z[0], q) + D.ex * U, kar(y[1], z[1], q) + D.ey * U + Math.sin(q * Math.PI) * U * .12 + Math.sin(sn * 1.4) * U * .006 * D.havada]
       dunyaYeri = [(yer[0] - mer[0]) / U, (yer[1] - mer[1]) / U]
-      const cisim = ([x, y], r, uAy) => { Object.assign(G, { uKure: [x, y, D.kucuk * U * r, 1], uAy, uBak: [-D.tur * 2 * Math.PI * 1.5 - sn * .5, .35], uAnadolu: 0, uDalga: 0 }); kullan('kucuk', G); gl.drawArrays(SERIT, 0, 4) }
-      const [ax, ay, on] = kolda(D.kolUc, D.yol), bag = gecis(.05, .45, D.patla), w = sn * 1.7, onde = bag < .5 ? on > 0 : Math.sin(w) < 0
-      const ayda = () => { if (D.kolUc > 0) cisim([kar(mer[0] + (ax - gez) * U, yer[0] + Math.cos(w) * U * .088, bag), kar(mer[1] + ay * U, yer[1] + Math.sin(w) * U * .050, bag)], .018, 1) }
-      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA); if (!onde) ayda(); cisim(yer, .046, 0); if (onde) ayda()
+      const cisim = ([x, y], r, uAy) => { Object.assign(G, { uKure: [x, y, D.kucuk * U * r, 1], uAy, uBak: [D.aci - D.tur * 2 * Math.PI * 1.5 - sn * .5, .35], uAnadolu: 0, uDalga: 0 }); kullan('kucuk', G); gl.drawArrays(SERIT, 0, 4) }
+      const [ax, ay, on] = kolda(D.kolUc, D.yol), w = (sn - D.carpma) * 1.7, k = Math.max(0, D.patla - .09), onde = D.patla ? Math.sin(w) < 0 : on > 0
+      const b = U * (1 - .42 * Math.exp(-7 * k) + 5 * k * Math.exp(-4.5 * k)) // tokuşunca geri seker, sonra Dünya'nın çevresinde yörüngeye oturur
+      const ayda = () => { if (D.kolUc > 0) cisim(D.patla ? [yer[0] + Math.cos(w) * b * .088, yer[1] + Math.sin(w) * b * .050] : [mer[0] + (ax - gez) * U, mer[1] + ay * U], .018 * (1 - .4 * Math.max(0, 1 - D.kolUc / .35)), 1) } // uzaktan küçük görünür
+      gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA)
+      if (D.kgor > 0) { kullan('kucuk', { ...G, uAy: 0, uKure: [kure[0], kure[1], kure[2], D.kucuk / .8] }); gl.drawArrays(SERIT, 0, 4) } // büyük Dünya küçülürken harfleri yavaş yavaş gerçeğe döner
+      else { if (!onde) ayda(); cisim(yer, .046, 0); if (onde) ayda() }
     }
     gl.blendFunc(gl.ONE, gl.ONE)
     if (D.mum > 0) { kullan('alev', G); gl.drawArraysInstanced(SERIT, 0, 4, 19) }
